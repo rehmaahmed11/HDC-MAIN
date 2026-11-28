@@ -138,6 +138,20 @@ def _ensure_supplier_quick(name, phone=''):
     return row
 
 
+def validate_material_unit_change(material, unit):
+    """Units label stored quantities; changing them is not a stock conversion.
+
+    Include void history: it may be restored later. Use integrity_query so a
+    restricted user's invisible transactions cannot bypass this guard.
+    """
+    if (material.unit or '').strip().upper() == unit.strip().upper():
+        return
+    for model in (PurchaseV2, Delivery, UsageLogV2):
+        if integrity_query(db.session.query(model.id).filter_by(material_id=material.id)).first():
+            raise ValueError('Material has transaction history; its unit cannot be changed. '
+                             'Create a separate material for the new unit.')
+
+
 def _ensure_material_v2(name, unit='KG'):
     mname = _normalize_name_ci(name)
     if not mname:

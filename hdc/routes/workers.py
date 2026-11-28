@@ -5,6 +5,8 @@ original @app.route decorator and endpoint name.
 """
 
 import re
+import math
+from datetime import date
 
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -887,8 +889,14 @@ def register(app):
         w = Worker.query.get_or_404(wid)
         if request.method == 'POST':
             wage_type = request.form.get('wage_type','daily')
-            new_rate = _flt(request.form.get('new_rate'))
-            eff_from = _parse_date(request.form.get('effective_from'))
+            try:
+                new_rate = float(request.form.get('new_rate', ''))
+                eff_from = date.fromisoformat(request.form.get('effective_from', ''))
+                if wage_type not in ('daily', 'hourly', 'per_sqft') or not math.isfinite(new_rate) or new_rate < 0:
+                    raise ValueError('Invalid rate')
+            except (ValueError, TypeError):
+                flash('Select a valid wage type, a non-negative rate, and an effective date.', 'warning')
+                return redirect(url_for('hdc_worker_rate', wid=wid))
             old_wage_type = w.wage_type or 'daily'
             old_rate = w.base_daily_wage if old_wage_type == 'daily' else (w.hourly_rate if old_wage_type == 'hourly' else w.rate_per_sqft)
 

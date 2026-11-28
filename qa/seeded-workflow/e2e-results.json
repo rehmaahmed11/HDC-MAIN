@@ -1,0 +1,1282 @@
+{
+  "passed": 197,
+  "failed": 0,
+  "checks": [
+    {
+      "section": "Login & accounts setup",
+      "name": "admin login",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Login & accounts setup",
+      "name": "Company Cash auto-created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Login & accounts setup",
+      "name": "fund Company Cash opening 1,000,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Login & accounts setup",
+      "name": "create bank account",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Login & accounts setup",
+      "name": "bank account exists",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Login & accounts setup",
+      "name": "cash balance = 1,000,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "create project A (per sqft)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "create project B (lump sum)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "both projects saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "project A contract = 6,000,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "stage A1 Grey Structure (per sqft)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "stage A2 Finishing (lump)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "stage B1 Renovation (lump)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "stages saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "stage A1 contract = 3,000,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "edit project A location",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "project edit persisted",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Projects & stages",
+      "name": "stage status update",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "receive 500,000 from client A into Cash",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "receive 300,000 from client A into Bank",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "receive 100,000 from client B into Cash",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "3 owner payments recorded",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "bank balance = 300,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "void client B receipt",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "cash excludes voided receipt",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "restore client B receipt",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "cash = 1,600,000 after restore",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Client payments (receiving)",
+      "name": "reject zero-amount receipt (rejected as expected)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "add trade",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "worker Mason daily 1500",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "worker Labour daily 1000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "worker Electrician hourly 250",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "3 workers saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "duplicate worker code rejected (rejected as expected)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "rate change W1 -> 1600 from D2",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "attendance day1 (2026-11-26)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "attendance day2 (2026-11-27) with overtime + absent",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "attendance day3 (2026-11-28)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "W1 wages = 5,100 (rate history + overtime)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "W2 wages = 2,000 (absent not paid)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "W3 wages = 3,500 (6h+8h @250)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "re-posting same day does not duplicate",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "W1 still 3 entries",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "void a time entry",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "W3 wages drop to 2,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "reactivate time entry",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Workers, rates, timekeeping",
+      "name": "W3 wages back to 3,500",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "advance 1,000 to W1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "W1 payable = 4,100 after advance",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "pay W1 2,000 wages",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "W1 payable = 2,100",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "pay W2 2,500 (500 over) as TIP",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "W2 payable = 0 after tip",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "W2 tip ledger row = 500",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "pay W3 4,000 (500 over) as ADVANCE",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "W3 payable = -500 (advance carried)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "overpay with no option is refused (rejected as expected)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "void W1 payment",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "W1 payable back to 4,100",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "restore W1 payment",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "W1 payable = 2,100 again",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Advances, wage payments, tips",
+      "name": "cash = 1,590,500 after labour payments",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Payroll",
+      "name": "generate payroll D1..D",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Payroll",
+      "name": "payroll run created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Payroll",
+      "name": "pay all from payroll",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Payroll",
+      "name": "W1 fully settled by payroll",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Payroll",
+      "name": "W3 advance not over-deducted/paid",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Payroll",
+      "name": "pay_worker twice is idempotent",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Payroll",
+      "name": "no duplicate payroll payment",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Payroll",
+      "name": "cash = 1,588,400 after payroll",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "add subcontractor to stage A1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "subcontractor saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "shift stage A1 to subcontractor (per sqft 400 x 2000)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "contract value 800,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "team attendance 3 masons x 2 days @1200",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "team attendance total 7,200",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "add sub labour worker",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "sub labour worker saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "sub labour attendance (bulk)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "sub labour attendance row",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "pay sub labour worker 900",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "progress 25%",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "stage sub-progress 25%",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "pay subcontractor 150,000 from Bank?",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "sub payment recorded",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "cash = 1,437,500 after subcontract",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "second subcontractor on stage B1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "shift B1 to sub2 lump sum 200,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Subcontractors",
+      "name": "pay sub2 50,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "supplier Cement Co (opening 10,000)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "supplier Steel Traders",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "material Cement (bag)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "material Steel (KG)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "suppliers & materials saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "purchase 200 bags @1,300 (unpaid, multi-item form)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "purchase 1000kg steel @280 (unpaid)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "supplier1 balance = 270,000 (10k opening + 260k)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "deliver 150 bags to A1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "deliver 50 bags to B1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "over-delivery refused (rejected as expected)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "deliver 1000kg steel to A1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "transfer 20 bags A1 -> A2",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "use 100 bags on A1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "use 500kg steel on A1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "over-usage refused (A1 has 30 bags left) (rejected as expected)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "usage cost cement = 130,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "void steel usage",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "re-use 400kg steel",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "pay Cement Co 100,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "supplier1 balance = 170,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "pay Steel Traders 280,000 (full)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "supplier2 balance = 0",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "cash = 1,007,500 after supplier payments",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "GET /hdc/purchase-v2/stock",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "GET /hdc/purchase-v2/suppliers/1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "GET /api/v2/purchase/kpis",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "GET /api/v2/purchase/material-stock",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Suppliers, materials, purchases, delivery, usage",
+      "name": "GET /api/v2/purchase/supplier-ledger",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "expense category add",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "category saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "expense 5,000 on A1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "expense 2,000 on B1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "edit expense 2,000 -> 2,500",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "expense edit persisted",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "void expense",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "expense voided",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "cash = 1,002,500 after expenses",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Expenses",
+      "name": "expense without amount refused (rejected as expected)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "office staff add",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "staff saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "staff salary payment 20,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "staff ledger row",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "staff ledger page",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "office expense 3,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "office expense saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "allowance category",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Office management",
+      "name": "cash = 979,500 after office",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Tool rental",
+      "name": "tool category",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Tool rental",
+      "name": "tool inventory: 50 steel props",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Tool rental",
+      "name": "tool saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Tool rental",
+      "name": "rent 10 props to external customer",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Tool rental",
+      "name": "rental saved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Tool rental",
+      "name": "rental detail",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Tool rental",
+      "name": "return all props + receive payment",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Tool rental",
+      "name": "tool payment recorded",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "CF register: money IN 25,000 (other income)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "CF register: money OUT 4,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "CF register: TRANSFER 50,000 cash -> bank",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "cash moved +25k -4k -50k",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "bank = 350,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "CF void entry",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "CF restore entry",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "overdraft refused (transfer 99,999,999) (rejected as expected)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/hub",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/money-center",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/entries",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/manage",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/cashflow",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/cashflow/register",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/cashflow/reconciliation",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/1/ledger",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /hdc/accounts/3/ledger",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /api/accounts/dashboard_summary",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /api/accounts/pending_context",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /api/accounts/list_accounts_with_balances",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Accounts: transfer, CF register, money center",
+      "name": "GET /api/accounts/transaction_history",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Reconciliation & day close",
+      "name": "reconciliation: no \"orphan_txns\" findings",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Reconciliation & day close",
+      "name": "reconciliation: no \"void_mismatch\" findings",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Reconciliation & day close",
+      "name": "reconciliation: no \"duplicate_active\" findings",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Reconciliation & day close",
+      "name": "reconciliation: no \"group_inconsistent\" findings",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Reconciliation & day close",
+      "name": "reconciliation: no \"orphan_sources\" findings",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Reconciliation & day close",
+      "name": "day close with matching counts locks the day",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Reconciliation & day close",
+      "name": "back-dated entry refused on locked day (rejected as expected)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Reconciliation & day close",
+      "name": "unlock day",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "A material cost = 130,000 cement + 112,000 steel",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "A expense = 5,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "B expense = 500 (W2 tip only; voided fuel excluded)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "A subcontract >= 150,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "B subcontract = 50,000",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "profitability CSV",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "profitability has both projects",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/projects/1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/projects/2",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/stage/1/ledger",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/reports?project_id=1",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/reports/project/1/csv",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/reports/export/salary",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/reports/export/materials",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/reports/glance",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/workers/1/ledger",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/workers/2/ledger",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Project costing & reports",
+      "name": "GET /hdc/subcontractors",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Crawl every GET route (no 5xx allowed)",
+      "name": "crawled 202 GET routes without server error",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Database integrity",
+      "name": "read-only orphan, scope and source audit clean",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Database integrity",
+      "name": "PRAGMA integrity_check ok",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "section": "Database integrity",
+      "name": "no FK violations",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "table_counts": {
+    "hdc_account": 16,
+    "hdc_account_intent_rule": 0,
+    "hdc_account_reconciliation": 0,
+    "hdc_account_txn": 23,
+    "hdc_activity_log": 23,
+    "hdc_alert": 0,
+    "hdc_allowance_category": 1,
+    "hdc_attendance": 0,
+    "hdc_attendance_day": 7,
+    "hdc_attendance_mark": 9,
+    "hdc_cash_day_lock": 0,
+    "hdc_cash_day_position": 3,
+    "hdc_cash_flow_category": 16,
+    "hdc_cash_flow_entry": 3,
+    "hdc_cash_flow_entry_audit": 5,
+    "hdc_cash_flow_entry_item": 0,
+    "hdc_cash_flow_party": 7,
+    "hdc_cash_flow_subcategory": 37,
+    "hdc_custom_formula": 0,
+    "hdc_delivery": 5,
+    "hdc_estimation": 0,
+    "hdc_estimation_stage": 0,
+    "hdc_expense": 3,
+    "hdc_expense_category": 3,
+    "hdc_labour_ledger": 16,
+    "hdc_labour_rate_history": 1,
+    "hdc_loan": 0,
+    "hdc_loan_movement": 0,
+    "hdc_material": 0,
+    "hdc_material_category": 14,
+    "hdc_material_usage": 0,
+    "hdc_material_v2": 2,
+    "hdc_office_expense": 2,
+    "hdc_office_expense_category": 0,
+    "hdc_office_staff": 1,
+    "hdc_office_staff_attendance": 0,
+    "hdc_office_staff_ledger": 1,
+    "hdc_owner_payment": 3,
+    "hdc_party_category": 6,
+    "hdc_payroll_item": 3,
+    "hdc_payroll_run": 1,
+    "hdc_personal_expense": 0,
+    "hdc_personal_expense_category": 0,
+    "hdc_project": 2,
+    "hdc_purchase": 0,
+    "hdc_purchase_v2": 2,
+    "hdc_shared_expense": 0,
+    "hdc_shared_party": 3,
+    "hdc_shared_settlement": 0,
+    "hdc_shared_share": 0,
+    "hdc_staff_allowance": 0,
+    "hdc_stage": 3,
+    "hdc_stage_definition": 0,
+    "hdc_stage_drawing": 0,
+    "hdc_stage_rate_history": 0,
+    "hdc_subcontract_attendance": 0,
+    "hdc_subcontract_event": 14,
+    "hdc_subcontract_labour_attendance": 1,
+    "hdc_subcontract_labour_payment": 1,
+    "hdc_subcontract_labour_worker": 1,
+    "hdc_subcontract_payment": 2,
+    "hdc_subcontract_team_attendance": 1,
+    "hdc_subcontractor": 2,
+    "hdc_supplier": 2,
+    "hdc_supplier_category": 0,
+    "hdc_supplier_ledger": 5,
+    "hdc_supplier_site": 0,
+    "hdc_time_entry": 9,
+    "hdc_tool": 1,
+    "hdc_tool_audit": 0,
+    "hdc_tool_audit_line": 0,
+    "hdc_tool_category": 1,
+    "hdc_tool_movement_log": 3,
+    "hdc_tool_purchase": 1,
+    "hdc_tool_rental": 1,
+    "hdc_tool_rental_account_txn": 1,
+    "hdc_tool_rental_discount": 0,
+    "hdc_tool_rental_item": 1,
+    "hdc_tool_rental_payment": 1,
+    "hdc_tool_rental_return": 1,
+    "hdc_tool_rental_return_item": 1,
+    "hdc_tool_rental_transfer": 0,
+    "hdc_tool_rental_transfer_item": 0,
+    "hdc_tool_scrap": 0,
+    "hdc_tool_serial": 50,
+    "hdc_tool_serial_movement": 70,
+    "hdc_usage_log_v2": 3,
+    "hdc_user": 1,
+    "hdc_user_activity": 497,
+    "hdc_worker": 3,
+    "hdc_worker_rate": 2,
+    "hdc_worker_trade": 9
+  }
+}

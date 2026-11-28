@@ -23,7 +23,7 @@ from hdc.services.material_categories import (
     _material_category_for_write,
 )
 from hdc.services.record_permissions import integrity_message, integrity_query
-from hdc.services.purchase import validate_delivery_reduction, _MATERIAL_V2_UNITS, _ensure_material_v2, _ensure_supplier_quick, _material_v2_available, _material_v2_delivered, _material_v2_scope_stock_rows, _material_v2_used, _purchase_v2_available_in_scope_qty, _purchase_v2_delivered_qty, _purchase_v2_delivered_to_scope_qty, _purchase_v2_scope_remaining_map, _purchase_v2_used_in_scope_qty, _supplier_balance, _sync_purchase_v2_ledger
+from hdc.services.purchase import validate_material_unit_change, validate_delivery_reduction, _MATERIAL_V2_UNITS, _ensure_material_v2, _ensure_supplier_quick, _material_v2_available, _material_v2_delivered, _material_v2_scope_stock_rows, _material_v2_used, _purchase_v2_available_in_scope_qty, _purchase_v2_delivered_qty, _purchase_v2_delivered_to_scope_qty, _purchase_v2_scope_remaining_map, _purchase_v2_used_in_scope_qty, _supplier_balance, _sync_purchase_v2_ledger
 from hdc.utils.dates import _pkt_now_naive
 from hdc.utils.format import _flt, _payload_int
 from hdc.utils.normalize import _normalize_name_ci
@@ -100,8 +100,8 @@ def register(app):
         if request.method == 'PUT':
             payload = request.get_json(silent=True) or request.form
             name = _normalize_name_ci(payload.get('name') if payload else row.name) or row.name
-            phone = (payload.get('phone') or '').strip() if payload else (row.phone or '')
-            status = ((payload.get('status') if payload else row.status) or 'active').strip().lower()
+            phone = (payload.get('phone', row.phone) or '').strip()
+            status = (payload.get('status', row.status) or 'active').strip().lower()
             if status not in ('active', 'inactive'):
                 status = 'active'
             exists = (Supplier.query
@@ -146,6 +146,12 @@ def register(app):
             row = _ensure_material_v2(name, unit)
             if not row:
                 return jsonify(ok=False, message='Material name is required.'), 400
+            if 'unit' not in payload:
+                unit = row.unit
+            try:
+                validate_material_unit_change(row, unit)
+            except ValueError as exc:
+                return jsonify(ok=False, message=str(exc)), 400
             row.unit = unit
             # Item type: an existing category id / name, or a new one typed on
             # the spot — the same vocabulary the web forms use.
@@ -153,7 +159,10 @@ def register(app):
             category_name = _normalize_name_ci(payload.get('category_name'))
             if category_name:
                 category = _ensure_material_category(category_name)
-            row.category_id = (int(category.id) if category else None)
+            if 'category_id' in payload or 'category_name' in payload:
+                row.category_id = (int(category.id) if category else None)
+            else:
+                category = row.category
             row.updated_at = _pkt_now_naive()
             category_note = (f' [{category.name}]' if category else '')
             log_action(current_user, 'create',
@@ -192,8 +201,8 @@ def register(app):
         if request.method == 'PUT':
             payload = request.get_json(silent=True) or request.form
             name = _normalize_name_ci(payload.get('name') if payload else row.name) or row.name
-            unit = ((payload.get('unit') if payload else row.unit) or 'KG').strip().upper()
-            status = ((payload.get('status') if payload else row.status) or 'active').strip().lower()
+            unit = (payload.get('unit', row.unit) or 'KG').strip().upper()
+            status = (payload.get('status', row.status) or 'active').strip().lower()
             if status not in ('active', 'inactive'):
                 status = 'active'
             if unit not in _MATERIAL_V2_UNITS:
@@ -222,6 +231,11 @@ def register(app):
             category_name = _normalize_name_ci(payload.get('category_name') if payload else None)
             if category_name:
                 category = _ensure_material_category(category_name)
+            try:
+                validate_material_unit_change(row, unit)
+            except ValueError as exc:
+                db.session.rollback()
+                return jsonify(ok=False, message=str(exc)), 400
             row.name = name
             row.unit = unit
             row.status = status
