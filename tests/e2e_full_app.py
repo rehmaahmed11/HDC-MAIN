@@ -16,8 +16,14 @@ Each POST also inspects flashed 'danger'/'warning' messages, because this app
 answers most rejected forms with a 302 + flash rather than a 4xx.
 
 Usage:  .venv/bin/python tests/e2e_full_app.py      (exit 1 if anything failed)
+        .venv/bin/python tests/e2e_full_app.py --output-dir instance/new-seeded-qa
+
+The output directory must not exist. A retained database is QA-only, with
+fixed test credentials, and must never be exposed as a production instance.
 """
+import argparse
 import csv
+import json
 import io
 import os
 import re
@@ -28,7 +34,15 @@ from datetime import timedelta
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, ROOT)
-TMP = tempfile.mkdtemp(prefix='hdc-e2e-')
+# Explicit output is for disposable QA only; never seed an existing directory.
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--output-dir', help='New directory for the seeded QA database and JSON evidence')
+args = parser.parse_args() if __name__ == '__main__' else parser.parse_args([])
+if args.output_dir:
+    TMP = os.path.abspath(args.output_dir)
+    os.makedirs(TMP, mode=0o700, exist_ok=False)
+else:
+    TMP = tempfile.mkdtemp(prefix='hdc-e2e-')
 os.environ.update({'HDC_ENV': 'test', 'HDC_SECRET_KEY': 'e2e-only',
                    'HDC_BOOTSTRAP_ADMIN_PASSWORD': 'E2e-Test-Only-123',
                    'HDC_DB_PATH': os.path.join(TMP, 'e2e.db'),
@@ -638,6 +652,13 @@ def run():
     login()  # in case a crawled route logged us out
 
     section('Database integrity')
+    from scripts.audit_data_integrity import audit
+    import sqlite3
+    with sqlite3.connect('file:' + os.path.join(TMP, 'e2e.db') + '?mode=ro', uri=True) as connection:
+        integrity = audit(connection)
+    with open(os.path.join(TMP, 'integrity.json'), 'w') as evidence:
+        json.dump(integrity, evidence, indent=2)
+    check('read-only orphan, scope and source audit clean', integrity['clean'], integrity['findings'])
     from sqlalchemy import text
     check('PRAGMA integrity_check ok',
           q(lambda: db.session.execute(text('PRAGMA integrity_check')).scalar()) == 'ok')
@@ -655,4 +676,13 @@ if __name__ == '__main__':
     print(f'\n==== {passed}/{len(RESULTS)} checks passed, {len(failed)} failed')
     for sec, name, _, det in failed:
         print(f'FAIL [{sec}] {name}: {det}')
+    with app.app_context():
+        counts = {table.name: db.session.execute(db.select(db.func.count()).select_from(table)).scalar()
+                  for table in sorted(db.metadata.tables.values(), key=lambda table: table.name)}
+    report = {'passed': passed, 'failed': len(failed), 'checks': [
+        {'section': sec, 'name': name, 'passed': ok, 'detail': str(detail)}
+        for sec, name, ok, detail in RESULTS], 'table_counts': counts}
+    with open(os.path.join(TMP, 'results.json'), 'w') as evidence:
+        json.dump(report, evidence, indent=2)
+    print('Seeded QA database and evidence:', TMP)
     sys.exit(1 if failed else 0)

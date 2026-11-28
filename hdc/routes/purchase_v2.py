@@ -37,7 +37,7 @@ from hdc.services.material_categories import (
     purchase_resolved_category_name,
 )
 from hdc.services.record_permissions import integrity_message, integrity_query
-from hdc.services.purchase import REGISTER_SORT_MODES, validate_delivery_reduction, _MATERIAL_V2_UNITS, _ensure_material_v2, _ensure_supplier_quick, _material_v2_available, _material_v2_delivered, _material_v2_used, _material_v2_weighted_cost, _purchase_v2_available_in_scope_qty, _purchase_v2_delivered_qty, _purchase_v2_integrity_report, _purchase_v2_pending_rows, _repair_supplier_purchase_v2_ledger, _site_supplier_supplied_rows, _supplier_category_ids, _supplier_category_ids_map, _supplier_category_supplied_rows, _supplier_site_ids, _supplier_site_ids_map, _supplier_site_supplied_rows, _supplier_supplied_profile, _sync_purchase_category, _sync_purchase_v2_ledger, _sync_supplier_po_payment_status, _transfer_v2_material_between_scopes
+from hdc.services.purchase import validate_material_unit_change, REGISTER_SORT_MODES, validate_delivery_reduction, _MATERIAL_V2_UNITS, _ensure_material_v2, _ensure_supplier_quick, _material_v2_available, _material_v2_delivered, _material_v2_used, _material_v2_weighted_cost, _purchase_v2_available_in_scope_qty, _purchase_v2_delivered_qty, _purchase_v2_integrity_report, _purchase_v2_pending_rows, _repair_supplier_purchase_v2_ledger, _site_supplier_supplied_rows, _supplier_category_ids, _supplier_category_ids_map, _supplier_category_supplied_rows, _supplier_site_ids, _supplier_site_ids_map, _supplier_site_supplied_rows, _supplier_supplied_profile, _sync_purchase_category, _sync_purchase_v2_ledger, _sync_supplier_po_payment_status, _transfer_v2_material_between_scopes
 from hdc.services.timekeeping import _has_recent_duplicate
 from hdc.utils.dates import _pkt_now_naive, _pkt_today
 from hdc.utils.format import _flt, _parse_date
@@ -146,8 +146,17 @@ def register(app):
             if not row:
                 flash('Material name is required.', 'danger')
                 return redirect(url_for('hdc_purchase_v2_materials'))
+            if 'unit' not in request.form:
+                unit = row.unit
+            try:
+                validate_material_unit_change(row, unit)
+            except ValueError as exc:
+                db.session.rollback()
+                flash(str(exc), 'danger')
+                return redirect(url_for('hdc_purchase_v2_materials'))
             row.unit = unit
-            row.category_id = (int(category.id) if category else None)
+            if 'category_id' in request.form or 'category_new' in request.form:
+                row.category_id = (int(category.id) if category else None)
             row.updated_at = _pkt_now_naive()
             category_note = (f' [{category.name}]' if category else '')
             log_action(current_user, 'create',
@@ -251,6 +260,12 @@ def register(app):
         new_category_name = _normalize_name_ci(request.form.get('category_new'))
         if new_category_name:
             category = _ensure_material_category(new_category_name)
+        try:
+            validate_material_unit_change(row, unit)
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), 'danger')
+            return redirect(url_for('hdc_purchase_v2_materials'))
         row.name = name
         row.unit = unit
         row.status = status

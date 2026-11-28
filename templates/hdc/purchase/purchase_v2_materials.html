@@ -166,7 +166,8 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Unit</label>
-                        <select name="unit" id="matEditUnit" class="form-select">
+                        <div class="form-text mb-1" id="materialUnitHelp">After transactions exist, the unit is locked to protect historical quantities. Create a separate material for a different unit.</div>
+                        <select name="unit" id="matEditUnit" class="form-select" aria-describedby="materialUnitHelp">
                             {% for u in material_units %}
                             <option value="{{ u }}">{{ u }}</option>
                             {% endfor %}

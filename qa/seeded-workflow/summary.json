@@ -1,0 +1,24 @@
+{
+  "full_suite": {
+    "command": "PYTHONPATH=.:tests .venv/bin/python -m unittest discover -s tests -p 'test_*.py' -q",
+    "tests": 1224,
+    "seconds": 937.395,
+    "passed": true,
+    "skipped": 0
+  },
+  "post_dependency_update": {
+    "tests": 157,
+    "passed": true,
+    "skipped": 0
+  },
+  "end_to_end": {
+    "checks": 197,
+    "passed": true,
+    "get_routes_crawled": 202
+  },
+  "npm_audit": {
+    "vulnerabilities": 0
+  },
+  "database": "instance/seeded-workflow-qa-verified/e2e.db",
+  "production_data_modified": false
+}
