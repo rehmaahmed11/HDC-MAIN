@@ -1,0 +1,220 @@
+{% extends "shared/base.html" %}
+{% block title %}{{ loan.code }} — Loan{% endblock %}
+{% block page_heading %}{{ loan.code }}{% endblock %}
+
+{% block content %}
+{#
+  One loan: its terms, its movement history, and the actions that change it.
+
+  Every figure comes from hdc.services.loans (derived on read). Each action
+  below calls one service function which posts through the Cash Flow register —
+  this page never writes the ledger itself.
+#}
+<div class="acc-page-header">
+    <div>
+        <h2>
+            <i class="fas fa-handshake-angle me-2"></i>{{ loan.code }}
+            {% if loan.status == 'closed' %}<span class="badge bg-secondary ms-2">Closed</span>
+            {% elif loan.status == 'void' %}<span class="badge bg-dark ms-2">Void</span>
+            {% else %}<span class="badge bg-primary ms-2">Open</span>{% endif %}
+            {% if loan.overdue %}<span class="badge bg-warning text-dark ms-1">Overdue</span>{% endif %}
+        </h2>
+        <div class="acc-subtitle">
+            {{ loan.direction_label }} · {{ loan.party_name }}
+            {% if loan.party_type %}<span class="badge bg-light text-muted ms-1">{{ loan.party_type }}</span>{% endif %}
+            {% if loan.phone %} · {{ loan.phone }}{% endif %}
+        </div>
+    </div>
+    <div class="acc-toolbar">
+        <a href="{{ url_for('hdc_loans') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Loan book
+        </a>
+        {% if loan.status == 'open' and loan.can_close %}
+        <form method="post" action="{{ url_for('hdc_loan_close', loan_id=loan.id) }}" class="d-inline">
+            <input type="hidden" name="reason" value="Settled in full">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-check me-1"></i>Close loan
+            </button>
+        </form>
+        {% endif %}
+        {% if loan.status == 'closed' %}
+        <form method="post" action="{{ url_for('hdc_loan_reopen', loan_id=loan.id) }}" class="d-inline">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-rotate-left me-1"></i>Reopen
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="card hdc-card h-100"><div class="card-body">
+        <div class="text-muted small">Principal</div>
+        <div class="h5 mb-0">{{ '{:,.0f}'.format(loan.principal) }} <small class="text-muted">PKR</small></div>
+        {% if loan.interest_rate %}<div class="small text-muted">{{ loan.interest_rate }}% / year</div>{% endif %}
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card hdc-card h-100"><div class="card-body">
+        <div class="text-muted small">Disbursed</div>
+        <div class="h5 mb-0">{{ '{:,.0f}'.format(loan.disbursed) }} <small class="text-muted">PKR</small></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card hdc-card h-100"><div class="card-body">
+        <div class="text-muted small">Settled</div>
+        <div class="h5 mb-0">{{ '{:,.0f}'.format(loan.settled) }} <small class="text-muted">PKR</small></div>
+        <div class="small text-muted">{{ loan.settled_percent|round(0) }}% of principal</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card hdc-card h-100"><div class="card-body">
+        <div class="text-muted small">Outstanding</div>
+        <div class="h5 mb-0 fw-bold">{{ '{:,.0f}'.format(loan.outstanding) }} <small class="text-muted">PKR</small></div>
+        <div class="small text-muted">
+            {% if loan.due_date %}due {{ loan.due_date }}{% if loan.days_to_due is not none %}
+                ({{ loan.days_to_due }} day{{ '' if loan.days_to_due == 1 else 's' }}){% endif %}
+            {% else %}no due date{% endif %}
+        </div>
+    </div></div></div>
+</div>
+
+{% if loan.status == 'open' %}
+<div class="card hdc-card mb-3">
+    <div class="card-header hdc-card-header"><i class="fas fa-plus-minus me-2"></i>Record a movement</div>
+    <div class="card-body">
+        <form method="post" action="{{ url_for('hdc_loan_movement', loan_id=loan.id) }}">
+            <div class="row g-3">
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="mvKind">What happened</label>
+                    <select class="form-select" id="mvKind" name="kind" required>
+                        {% if loan.direction == 'received' %}
+                            <option value="repayment">We pay the lender back</option>
+                            <option value="disbursement">Lender gave more</option>
+                        {% else %}
+                            <option value="recovery">Borrower pays us</option>
+                            <option value="disbursement">We lent more</option>
+                        {% endif %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="mvAmount">Amount</label>
+                    <input type="text" class="form-control" id="mvAmount" name="amount"
+                           inputmode="decimal" required placeholder="0">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="mvPrincipal">Of which principal</label>
+                    <input type="text" class="form-control" id="mvPrincipal" name="principal_amount"
+                           inputmode="decimal" placeholder="blank = all">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="mvInterest">Of which interest</label>
+                    <input type="text" class="form-control" id="mvInterest" name="interest_amount"
+                           inputmode="decimal" placeholder="0">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="mvDate">Date</label>
+                    <input type="date" class="form-control" id="mvDate" name="date">
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="mvAccount">Account</label>
+                    <select class="form-select" id="mvAccount" name="account_id">
+                        <option value="">Same as the loan</option>
+                        {% for acc in accounts %}
+                            <option value="{{ acc.id }}">{{ acc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="mvReference">Reference</label>
+                    <input type="text" class="form-control" id="mvReference" name="reference" maxlength="80">
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="mvNote">Note</label>
+                    <input type="text" class="form-control" id="mvNote" name="note" maxlength="500">
+                </div>
+                <div class="col-12 col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-mint w-100">
+                        <i class="fas fa-floppy-disk me-1"></i>Post
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card hdc-card mb-3">
+    <div class="card-header hdc-card-header"><i class="fas fa-clock-rotate-left me-2"></i>Movement history</div>
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th><th>Movement</th>
+                    <th class="text-end">Amount</th>
+                    <th class="text-end">Principal</th>
+                    <th class="text-end">Interest</th>
+                    <th>Reference</th><th>Posted by</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for mv in loan.movements %}
+                <tr {% if mv.is_void %}class="text-muted text-decoration-line-through"{% endif %}>
+                    <td class="small">{{ mv.date or '—' }}</td>
+                    <td>{{ mv.kind_label }}{% if mv.is_void %} <span class="badge bg-dark">void</span>{% endif %}</td>
+                    <td class="text-end">{{ '{:,.0f}'.format(mv.amount) }}</td>
+                    <td class="text-end">{{ '{:,.0f}'.format(mv.principal) }}</td>
+                    <td class="text-end">{{ '{:,.0f}'.format(mv.interest) }}</td>
+                    <td class="small">{{ mv.reference or '—' }}</td>
+                    <td class="small">{{ mv.created_by or '—' }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No movements yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <h5 class="mb-2">Terms</h5>
+            <dl class="row mb-0 small">
+                <dt class="col-5">Started</dt><dd class="col-7">{{ loan.start_date or '—' }}</dd>
+                <dt class="col-5">Due</dt><dd class="col-7">{{ loan.due_date or '—' }}</dd>
+                <dt class="col-5">Purpose</dt><dd class="col-7">{{ loan.purpose or '—' }}</dd>
+                <dt class="col-5">Note</dt><dd class="col-7">{{ loan.note or '—' }}</dd>
+                <dt class="col-5">Entered by</dt><dd class="col-7">{{ loan.created_by or '—' }}</dd>
+                {% if loan.close_reason %}
+                <dt class="col-5">Closed</dt><dd class="col-7">{{ loan.close_reason }}</dd>
+                {% endif %}
+            </dl>
+        </div></div>
+    </div>
+    <div class="col-12 col-lg-6">
+        {% if loan.status == 'open' %}
+        <div class="card hdc-card h-100"><div class="card-body">
+            <h5 class="mb-2">Write off</h5>
+            <p class="small text-muted">
+                Use this when the balance will never be recovered (a borrower has vanished, a debt is
+                forgiven). It posts a loan write-off entry, so the ledger reflects the loss rather than
+                letting the balance sit open forever.
+            </p>
+            <form method="post" action="{{ url_for('hdc_loan_write_off', loan_id=loan.id) }}">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <input type="text" class="form-control form-control-sm" name="amount"
+                               inputmode="decimal" placeholder="Amount (blank = full)">
+                    </div>
+                    <div class="col-6">
+                        <input type="text" class="form-control form-control-sm" name="reason"
+                               placeholder="Reason" maxlength="300">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100"
+                                onclick="return confirm('Write off this loan balance? This posts an entry to Accounts.');">
+                            <i class="fas fa-file-circle-xmark me-1"></i>Write off balance
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div></div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

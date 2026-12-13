@@ -1,0 +1,191 @@
+{% extends "shared/base.html" %}
+{% block title %}Record Money{% endblock %}
+{% block page_heading %}Record Money{% endblock %}
+
+{% block content %}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('accounts', 'record') }}
+{% set t = pending.totals %}
+{% set to_pay = (t.workers_pending or 0) + (t.suppliers_pending or 0) + (t.subcontractors_pending or 0) + (t.office_staff_pending or 0) %}
+{% set to_receive = (t.projects_receivable or 0) + (t.tool_rentals_receivable or 0) %}
+
+<link rel="stylesheet" href="/hdc_static/css/money_center.css?v={{ hdc_asset_stamp }}">
+<link rel="stylesheet" href="/hdc_static/css/new_transaction.css?v={{ hdc_asset_stamp }}">
+
+<div class="rm-header">
+    <div>
+        <h2><i class="fas fa-sack-dollar me-2" aria-hidden="true"></i>Record Money</h2>
+        <div class="rm-subtitle">Received, spent, or moved between accounts.</div>
+    </div>
+    <div class="rm-header-links">
+        <a href="{{ url_for('hdc_cashflow_register') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-list-ul me-1" aria-hidden="true"></i>History
+        </a>
+        <a href="{{ url_for('hdc_accounts_manage') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-building-columns me-1" aria-hidden="true"></i>Balances
+        </a>
+    </div>
+</div>
+
+{% if overdrawn_accounts %}
+<div class="rm-alert" role="alert">
+    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+    <div><strong>Below zero:</strong>
+        {% for acc in overdrawn_accounts %}{{ acc.name }} (Rs. {{ "{:,.2f}".format(acc.current_balance or 0) }}){{ ', ' if not loop.last }}{% endfor %}.
+        Check the balance before spending from this account.
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-12 col-xl-8">
+        <div class="card hdc-card" id="record-money-form">
+            <div class="card-header hdc-card-header">
+                <i class="fas fa-plus-circle me-2" aria-hidden="true"></i>New transaction
+            </div>
+            <div class="card-body">
+                {% set form_action = url_for('hdc_money_center') %}
+                {% include "accounts/_new_transaction_form.html" %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-4">
+        <div class="card hdc-card mb-3">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-building-columns me-2" aria-hidden="true"></i>Current balances</span>
+                <a href="{{ url_for('hdc_accounts_manage') }}" class="btn btn-sm btn-outline-secondary">All Accounts</a>
+            </div>
+            <div class="card-body pt-2">
+                {% for acc in company_accounts[:8] %}
+                <div class="rm-account">
+                    <span class="rm-account-name">
+                        <i class="fas fa-{{ 'building-columns' if (acc.type or '')|lower == 'bank' else 'wallet' }} me-1" aria-hidden="true"></i>{{ acc.name }}
+                    </span>
+                    <span class="rm-account-amount {{ 'neg' if (acc.current_balance or 0) < -0.01 else '' }}">
+                        Rs. {{ "{:,.0f}".format(acc.current_balance or 0) }}
+                    </span>
+                </div>
+                {% else %}
+                <div class="rm-empty">No accounts yet. <a href="{{ url_for('hdc_accounts_manage') }}">Add one</a></div>
+                {% endfor %}
+                {% if company_accounts|length > 8 %}
+                <div class="rm-more"><a href="{{ url_for('hdc_accounts_manage') }}">See {{ company_accounts|length - 8 }} more</a></div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card hdc-card mb-3">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-clock-rotate-left me-2" aria-hidden="true"></i>Recent transactions</span>
+                <a href="{{ url_for('hdc_cashflow_register') }}" class="btn btn-sm btn-outline-secondary">See all</a>
+            </div>
+            <div class="card-body pt-2">
+                {% for txn in recent_txns %}
+                <div class="rm-entry" {{ txn|hdc_row_attrs }}>
+                    <span class="rm-entry-dot {{ 'in' if txn.direction == 'in' else ('transfer' if txn.direction == 'internal' else 'out') }}"></span>
+                    <div class="rm-entry-main">
+                        <div class="rm-entry-title">{{ txn.note or txn.category|title or txn.type_label or 'Transaction' }}</div>
+                        <div class="rm-row-meta">
+                            {{ txn.date.isoformat() if txn.date else '' }} ·
+                            {% if txn.direction == 'in' %}{{ txn.party_name or txn.from_account }} → {{ txn.to_account or '—' }}
+                            {% elif txn.direction == 'out' %}{{ txn.from_account }} → {{ txn.party_name or txn.to_party }}
+                            {% else %}{{ txn.from_account }} → {{ txn.to_account or txn.to_party }}{% endif %}
+                        </div>
+                    </div>
+                    <div class="rm-row-amount rm-entry-amount {{ 'in' if txn.direction == 'in' else ('transfer' if txn.direction == 'internal' else 'out') }}">
+                        {% if txn.direction == 'in' %}+{% elif txn.direction == 'out' %}−{% endif %}Rs. {{ "{:,.2f}".format(txn.amount or 0) }}
+                    </div>
+                </div>
+                {% else %}
+                <div class="rm-empty">No transactions yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <details class="rm-pending card hdc-card">
+            <summary class="card-header hdc-card-header">
+                <span><i class="fas fa-hourglass-half me-2" aria-hidden="true"></i>Still to pay or receive</span>
+                <span class="rm-pending-total">Pay Rs. {{ "{:,.0f}".format(to_pay) }} · Receive Rs. {{ "{:,.0f}".format(to_receive) }}</span>
+            </summary>
+            <div class="card-body pt-2">
+                <div class="rm-pending-help">Choose Pay or Receive to continue.</div>
+                {% set pay_groups = [
+                    ('Workers', t.workers_pending, t.workers_count, pending.workers),
+                    ('Suppliers', t.suppliers_pending, t.suppliers_count, pending.suppliers),
+                    ('Subcontractors', t.subcontractors_pending, t.subcontractors_count, pending.subcontractors),
+                    ('Office staff', t.office_staff_pending, t.office_staff_count, pending.office_staff),
+                ] %}
+                {% for label, total, count, rows in pay_groups if rows %}
+                <div class="rm-group">
+                    <div class="rm-group-head">
+                        <span>{{ label }} <span class="rm-count">{{ count }}</span></span>
+                        <span class="rm-group-total">Rs. {{ "{:,.0f}".format(total or 0) }}</span>
+                    </div>
+                    {% for row in rows[:3] %}
+                    <div class="rm-row">
+                        <div class="rm-row-main">
+                            <div class="rm-row-name">{{ row.name }}</div>
+                            <div class="rm-row-meta">{{ row.code }}{% if row.project %} · {{ row.project }}{% endif %}</div>
+                        </div>
+                        <div class="rm-row-side">
+                            <div class="rm-row-amount">Rs. {{ "{:,.0f}".format(row.pending or 0) }}</div>
+                            <a class="rm-row-action" href="{{ row.action_url }}">{{ row.action_label }}</a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if rows|length > 3 %}
+                    <div class="rm-more"><a href="{{ rows[0].action_url }}">See {{ rows|length - 3 }} more</a></div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+
+                {% if pending.projects_receivable %}
+                <div class="rm-group">
+                    <div class="rm-group-head"><span>Projects <span class="rm-count">{{ t.projects_count }}</span></span><span class="rm-group-total">Rs. {{ "{:,.0f}".format(t.projects_receivable or 0) }}</span></div>
+                    {% for p in pending.projects_receivable[:3] %}
+                    <div class="rm-row">
+                        <div class="rm-row-main">
+                            <div class="rm-row-name">{{ p.name }}</div>
+                            <div class="rm-row-meta">{{ p.client }} · Received {{ "{:,.0f}".format(p.paid or 0) }} of {{ "{:,.0f}".format(p.total or 0) }}</div>
+                        </div>
+                        <div class="rm-row-side">
+                            <div class="rm-row-amount">Rs. {{ "{:,.0f}".format(p.pending or 0) }}</div>
+                            <a class="rm-row-action in" href="{{ p.action_url }}">Receive</a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if pending.projects_receivable|length > 3 %}<div class="rm-more">{{ pending.projects_receivable|length - 3 }} more projects.</div>{% endif %}
+                </div>
+                {% endif %}
+
+                {% if pending.tool_rentals_receivable %}
+                <div class="rm-group">
+                    <div class="rm-group-head"><span>Tool rentals</span><span class="rm-group-total">Rs. {{ "{:,.0f}".format(t.tool_rentals_receivable or 0) }}</span></div>
+                    {% for tr in pending.tool_rentals_receivable[:3] %}
+                    <div class="rm-row">
+                        <div class="rm-row-main">
+                            <div class="rm-row-name">{{ tr.name }}</div>
+                            <div class="rm-row-meta">{{ tr.code }}</div>
+                        </div>
+                        <div class="rm-row-side">
+                            <div class="rm-row-amount">Rs. {{ "{:,.0f}".format(tr.pending or 0) }}</div>
+                            <a class="rm-row-action in" href="{{ tr.action_url }}">{{ tr.action_label }}</a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if not pending.workers and not pending.suppliers and not pending.subcontractors and not pending.office_staff and not pending.projects_receivable and not pending.tool_rentals_receivable %}
+                <div class="rm-empty">Nothing outstanding.</div>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/hdc_static/js/pages/new_transaction.js?v={{ hdc_asset_stamp }}"></script>
+{% endblock %}

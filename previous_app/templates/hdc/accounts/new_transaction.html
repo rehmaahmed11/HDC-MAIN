@@ -1,0 +1,41 @@
+{% extends "shared/base.html" %}
+{% block title %}Record Money{% endblock %}
+{% block page_heading %}Record Money{% endblock %}
+
+{% block content %}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('accounts', 'record') }}
+<link rel="stylesheet" href="/hdc_static/css/new_transaction.css?v={{ hdc_asset_stamp }}">
+
+<div class="hdc-txn-header">
+    <div class="hdc-txn-header-text">
+        <div class="hdc-txn-header-title">
+            <i class="fas fa-money-check-dollar me-2" aria-hidden="true"></i>Record money
+        </div>
+        <div class="hdc-txn-header-sub">Received, spent, or moved between accounts.</div>
+    </div>
+    <div class="hdc-txn-header-links">
+        <a href="{{ url_for('hdc_cashflow_register') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-list-ul me-1" aria-hidden="true"></i>Transaction history
+        </a>
+        <a href="{{ url_for('hdc_accounts_hub') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-wallet me-1" aria-hidden="true"></i>Accounts
+        </a>
+    </div>
+</div>
+
+<div class="hdc-txn-shell">
+    <div class="card hdc-card hdc-txn-card">
+        <div class="card-header hdc-card-header">
+            <i class="fas fa-plus-circle me-2" aria-hidden="true"></i>New transaction
+        </div>
+        <div class="card-body">
+            {% include "accounts/_new_transaction_form.html" %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/hdc_static/js/pages/new_transaction.js?v={{ hdc_asset_stamp }}"></script>
+{% endblock %}

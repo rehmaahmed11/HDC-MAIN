@@ -1,0 +1,14 @@
+/* Accounts workspace — extra styles extracted from
+   templates/hdc/accounts/accounts.html (audit 7.3). */
+.accounts-compact-table th,
+.accounts-compact-table td {
+    padding: .32rem .4rem;
+    font-size: .78rem;
+    vertical-align: middle;
+}
+.accounts-compact-table .badge {
+    font-size: .72rem;
+}
+.account-actions-cell {
+    white-space: nowrap;
+}

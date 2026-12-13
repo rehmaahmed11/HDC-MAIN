@@ -1,0 +1,57 @@
+{# Keep links on the real entry pages; never maintain a second posting flow. #}
+{% macro workflow_link(endpoint, label, mode='write') -%}
+    {% set target = url_for(endpoint) %}
+    {% if hdc_page_allowed(hdc_page_id_for_path(target), mode) %}
+    <a class="btn btn-sm btn-outline-primary me-1 mb-2" href="{{ target }}" data-workflow-link>{{ label }}</a>
+    {% endif %}
+{%- endmacro %}
+<section class="card mt-3" id="start-here" aria-labelledby="workflow-heading">
+    <div class="card-body">
+        <details {% if total_project_count == 0 %}open{% endif %}>
+            <summary id="workflow-heading" class="h5 mb-2">Start here: setup &amp; daily entry guide</summary>
+            <p class="text-muted">New or blank app? Follow the setup order below, then choose only the daily workflows you need. Existing categories and cash accounts may already be available; check before adding duplicates. Links are shown according to your access. Ask an administrator if a required option is missing.</p>
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <h6>1. Set up the people and money accounts</h6>
+                    <p>Add clients and other people in Parties. Party categories organize the directory; they do not create workers, suppliers, or expense categories. Create those records in their own modules. Check the cash/bank accounts and enter opening balances once, not as income as well.</p>
+                    {{ workflow_link('hdc_parties', 'Parties & party categories') }}
+                    {{ workflow_link('hdc_accounts_manage', 'Cash & bank accounts') }}
+                    <h6>2. Create a project, then its stages</h6>
+                    <p>Create the site and owner/client. Open the project to add stages and contract values. Select that project and stage when recording site work, deliveries, usage, or expenses. Site expenses require a stage, so create at least one before entering them.</p>
+                    {{ workflow_link('hdc_add_project', 'Create project') }}
+                    {{ workflow_link('hdc_projects', 'Projects & stages') }}
+                    <h6>3. Set up categories and master records</h6>
+                    <p><strong>Expenses:</strong> add cost heads such as Transport or Site Utilities, then select one on an expense entry. <strong>Materials:</strong> add item categories, then assign each material its category and unit. <strong>Labour:</strong> add trades and workers with wage rates before timekeeping. These category lists are separate, not interchangeable.</p>
+                    {{ workflow_link('hdc_expense_categories', 'Expense categories') }}
+                    {{ workflow_link('hdc_purchase_v2_categories', 'Material categories') }}
+                    {{ workflow_link('hdc_purchase_v2_materials', 'Materials & units') }}
+                    {{ workflow_link('hdc_purchase_v2_suppliers', 'Suppliers') }}
+                    {{ workflow_link('hdc_trades', 'Worker trades') }}
+                    {{ workflow_link('hdc_workers', 'Workers & rates') }}
+                </div>
+                <div class="col-12 col-lg-6">
+                    <h6>4. Record daily activity</h6>
+                    <p><strong>Materials:</strong> supplier + material → purchase → site delivery → stage usage. Buying, receiving, consuming stock, and paying the supplier are different events. Record each at the right step.</p>
+                    {{ workflow_link('hdc_purchase_v2_purchases', 'Purchases') }}
+                    {{ workflow_link('hdc_purchase_v2_delivered', 'Deliveries') }}
+                    {{ workflow_link('hdc_purchase_v2_usage_page', 'Material usage') }}
+                    <p><strong>Labour:</strong> worker + project/stage → timekeeping → check wages/payable → payment or advance. <strong>Subcontracts:</strong> add the contractor and stage assignment before attendance or payment.</p>
+                    {{ workflow_link('hdc_attendance', 'Timekeeping') }}
+                    {{ workflow_link('hdc_payroll', 'Payroll') }}
+                    {{ workflow_link('hdc_subcontractors', 'Subcontractors') }}
+                    <p><strong>Other costs:</strong> use Expenses for site costs with an expense category; use the dedicated office, personal, shared-cost, and tools modules when appropriate.</p>
+                    {{ workflow_link('hdc_expenses', 'Site expenses') }}
+                    {{ workflow_link('hdc_office_management', 'Office') }}
+                    {{ workflow_link('hdc_personal_management', 'Personal') }}
+                    {{ workflow_link('hdc_shared_expenses', 'Shared expenses') }}
+                    {{ workflow_link('hdc_tool_rental_dashboard', 'Tools & rentals') }}
+                    <h6>5. Record money, then verify</h6>
+                    <p>Use Record Money for receipts, payments, and transfers, selecting the correct account and linked party/project. If a module already posted the payment, do not enter it again. Check the ledger and reports after saving; a saved category alone is not a financial entry.</p>
+                    {{ workflow_link('hdc_money_center', 'Record Money') }}
+                    {{ workflow_link('hdc_accounts_hub', 'Accounts & ledgers', 'read') }}
+                    {{ workflow_link('hdc_reports', 'Reports', 'read') }}
+                </div>
+            </div>
+        </details>
+    </div>
+</section>

@@ -1,0 +1,697 @@
+{% extends "shared/base.html" %}
+{% block title %}HDC Tool Transaction{% endblock %}
+{% block page_heading %}HDC Tool Transaction{% endblock %}
+
+{# ── The one tool transaction form ───────────────────────────────────────────
+   Three groups, and every transaction under one of them:
+
+       Rent Out      rent out to a customer · issue to an own site ·
+                     transfer to another site / customer ·
+                     receive rent payment · credit (waive-off)
+       Return        partial return · full return · return to store ·
+                     damage or loss
+       Maintenance   send for maintenance · back from maintenance
+
+   Nothing here is hard-coded per transaction. The three entry cards and the
+   Return / Maintenance transaction selector, each option's panels and its
+   submit label come from TXN_GROUPS (hdc/services/tool_txn_types.py). Rent-out
+   actions are selected by the existing From / To choices; the page script
+   switches panels by the data-txn-panels names the chosen option declares.
+   A block nobody declares stays hidden *and* disabled, so it can never leak
+   into a submit. Each option posts to its existing endpoint and field names.
+
+   Renting out is asked step by step, in page order — the same six steps the
+   New Rental form uses: 1) choose the Rent Out card, 2) from where (store, or
+   transfer from a site / a customer), 3) the tools — a
+   searchable tick list of everything issuable, with the ticked tools in
+   excel-style rows (tool, pieces, qty, rate) — 4) to whom (site / customer,
+   then that destination's details), 5) the rent type and terms, and 6) for a
+   transfer, settling the previous holder.  A "no rent" answer greys out and
+   disables the rate cells in the rows above.
+
+   Returning is asked the other way round: first *who is returning* (a site or
+   a customer), and then one sheet — "Tools still at the selected site /
+   customer" — listing every tool that holder still has out, across all of its
+   open issues, with the issue named on each row (select, #, issue, tool,
+   issued, already back, still out, returning now, condition, exact pieces).
+   There is no issue picker wedged between the holder and their tools: a mixed
+   load comes back in one submission and each issue still gets its own return
+   record.  Rent, if any, is collected against the one issue chosen in the
+   optional settlement panel below. #}
+{% block content %}
+{% set tools_active = 'transaction' %}
+{% set tools_out = 'pending_tools' %}
+{% set amount_due = 'pending_amount' %}
+{% from "shared/_combo_field.html" import combo_field, combo_select %}
+{% include "tool_rental/_tools_nav.html" %}
+
+<style>
+.tool-txn-header { margin:4px 0 14px; }
+.tool-txn-header h2 { margin:0; font-size:1.3rem; }
+.tool-txn-subtitle { color:var(--text-muted, #64748b); margin-top:3px; max-width:70ch; }
+.tool-txn-choice-label { margin:0 0 .65rem; font-weight:700; }
+.tool-txn-cards { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:.9rem; }
+.tool-txn-card { display:flex; flex-direction:column; align-items:flex-start; gap:.55rem; width:100%; min-height:190px;
+                  padding:1rem; border:1px solid var(--card-border, #e2e8f0); border-radius:.8rem;
+                  background:var(--card-bg, #fff); color:var(--text, #1f2937); text-align:left;
+                  box-shadow:var(--shadow-card, 0 2px 8px rgba(15,23,42,.05)); cursor:pointer;
+                  transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.tool-txn-card:hover, .tool-txn-card:focus-visible, .tool-txn-card.active { transform:translateY(-2px);
+                  border-color:var(--bs-primary, #0d6efd); box-shadow:0 0 0 .15rem rgba(13,110,253,.14); }
+.tool-txn-card:focus-visible { outline:2px solid var(--bs-primary, #0d6efd); outline-offset:2px; }
+.tool-txn-card-icon { display:grid; place-items:center; width:2.65rem; height:2.65rem; border-radius:.65rem;
+                       background:var(--bs-tertiary-bg, #f1f5f9); color:var(--bs-primary, #0d6efd); font-size:1.15rem; }
+.tool-txn-card-title { font-size:1.05rem; font-weight:700; }
+.tool-txn-card-help { color:var(--text-muted, #64748b); font-size:.86rem; line-height:1.45; }
+.tool-txn-card-action { margin-top:auto; color:var(--bs-primary, #0d6efd); font-size:.84rem; font-weight:700; }
+.tool-txn-modal .modal-content { border-radius:.85rem; overflow:hidden; }
+.tool-txn-modal-form { display:flex; flex:1 1 auto; flex-direction:column; min-height:0; overflow:hidden; }
+.tool-txn-modal-form .modal-body { flex:1 1 auto; min-height:0; overflow-y:auto; }
+.tool-txn-modal-form .modal-footer { background:var(--bs-tertiary-bg, #f8fafc); }
+@media (max-width:767.98px) {
+    .tool-txn-cards { grid-template-columns:1fr; }
+    .tool-txn-card { min-height:150px; }
+}
+.tool-txn-panel { border:1px solid var(--card-border, #e2e8f0); border-radius:.5rem; padding:.85rem .95rem; margin-bottom:.85rem; background:var(--card-bg, #fff); }
+.tool-txn-panel > h6 { margin:0 0 .65rem; font-weight:700; }
+.tool-txn-panel .panel-hint { color:var(--text-muted, #64748b); font-size:.82rem; }
+.tool-txn-line { border:1px dashed var(--card-border, #e2e8f0); border-radius:.5rem; padding:.6rem; margin-bottom:.6rem; }
+.tool-txn-mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-weight:700; }
+/* Sheet-like rows for selected-location holdings; scroll horizontally on phones. */
+.tool-txn-sheet { min-width:760px; font-variant-numeric:tabular-nums; }
+.tool-txn-sheet th { white-space:nowrap; background:var(--bs-tertiary-bg, #f8fafc); }
+.tool-txn-sheet td { vertical-align:middle; }
+.tool-txn-sheet input[type=number] { min-width:85px; }
+.tool-txn-sheet .tool-txn-line { border:0; border-radius:0; padding:0; margin:0; }
+.tool-txn-summary { background:var(--bs-tertiary-bg, #f8fafc); border-radius:.5rem; padding:.5rem .7rem; font-size:.86rem; }
+/* Rent-out setup: From where? / Rent to? radio cards. */
+.rentout-choices { display:flex; flex-wrap:wrap; gap:.5rem; }
+.rentout-choice { display:flex; align-items:flex-start; gap:.5rem; border:1px solid var(--card-border, #e2e8f0);
+                  border-radius:.5rem; padding:.5rem .7rem; cursor:pointer; font-weight:600;
+                  background:var(--bs-tertiary-bg, #f8fafc); }
+.rentout-choice small { display:block; font-weight:400; color:var(--text-muted, #64748b); }
+.rentout-choice input { margin-top:.2rem; flex:0 0 auto; }
+/* Store picker: searchable tick list, then excel-style ticked rows. */
+.store-tool-list { max-height:230px; overflow:auto; background:var(--card-bg, #fff); }
+.store-tool-row { display:flex; align-items:center; gap:.55rem; padding:.38rem .6rem; cursor:pointer; margin:0; }
+.store-tool-row + .store-tool-row { border-top:1px dashed var(--card-border, #e2e8f0); }
+.store-tool-row:hover { background:var(--bs-tertiary-bg, #f8fafc); }
+.store-tool-row .store-tool-check { flex:0 0 auto; }
+.store-tool-row .store-tool-meta { margin-left:auto; white-space:nowrap; padding-left:.75rem; }
+/* Right-sized sheet columns: names breathe, qty/rate stay compact. */
+.tool-txn-sheet .col-pick { width:40px; text-align:center; }
+.tool-txn-sheet .col-idx { width:44px; }
+.tool-txn-sheet .col-qty { width:100px; }
+.tool-txn-sheet .col-rate { width:132px; }
+.tool-txn-sheet .col-action { width:52px; text-align:center; }
+.tool-txn-sheet .col-rental { width:120px; }
+.tool-txn-sheet .col-source { width:110px; }
+.tool-txn-sheet .col-pieces { min-width:196px; }
+.tool-txn-sheet td .form-control-sm, .tool-txn-sheet td .form-select-sm { font-size:.85rem; }
+/* Pieces / serial: one tick per serial marking — never a ctrl-click list. */
+.pieces-picker { border:1px solid var(--card-border, #e2e8f0); border-radius:.45rem;
+                 background:var(--card-bg, #fff); overflow:hidden; }
+.pieces-picker-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem;
+                     padding:.28rem .4rem; border-bottom:1px solid var(--card-border, #e2e8f0);
+                     background:var(--bs-tertiary-bg, #f8fafc); }
+.pieces-picker-search { flex:1 1 110px; min-width:96px; font-size:.8rem; }
+.pieces-picker-all { flex:0 0 auto; padding:.1rem .45rem; font-size:.78rem; }
+.pieces-picker-count { margin-left:auto; white-space:nowrap; font-size:.75rem; }
+.pieces-picker-list { max-height:158px; overflow:auto; padding:.22rem .45rem; }
+.pieces-pick { display:flex; align-items:center; gap:.4rem; margin:0; padding:.12rem 0;
+               cursor:pointer; font-size:.85rem; line-height:1.25; }
+.pieces-pick + .pieces-pick { border-top:1px dashed var(--card-border, #e2e8f0); }
+.pieces-pick:hover { background:var(--bs-tertiary-bg, #f8fafc); }
+.pieces-pick input { flex:0 0 auto; margin:0; }
+.pieces-pick-name { font-variant-numeric:tabular-nums; }
+.pieces-pick-note { color:var(--text-muted, #64748b); font-size:.75rem; margin-left:auto; }
+.pieces-pick.pieces-pick-off { display:none; }
+.pieces-picker-empty { padding:0 .45rem .35rem; }
+/* A "no rent" answer greys the rate cells out; the zero still posts. */
+.tool-txn-sheet input[type=number].rate-off { background:var(--bs-secondary-bg, #e9ecef);
+                                              color:var(--text-muted, #64748b); }
+</style>
+
+<div class="tool-txn-header">
+    <h2><i class="fas fa-arrow-right-arrow-left me-2" aria-hidden="true"></i>HDC Tool Transaction</h2>
+    <div class="tool-txn-subtitle">
+        Choose Rent Out, Return or Maintenance. Its entry form opens in a dialog
+        with only the fields needed for that action.
+    </div>
+</div>
+
+<div class="tool-txn-choice-label">1 · What is happening?</div>
+<div class="tool-txn-cards" id="txnGroupCards" aria-label="Choose a tool transaction">
+    {% for group in txn_groups %}
+    <button type="button" class="tool-txn-card{% if loop.first %} active{% endif %}"
+            data-txn-group="{{ group.key }}" data-bs-toggle="modal" data-bs-target="#toolTxnModal"
+            aria-haspopup="dialog" aria-controls="toolTxnModal"
+            aria-pressed="{{ 'true' if loop.first else 'false' }}">
+        <span class="tool-txn-card-icon"><i class="fas {{ group.icon }}" aria-hidden="true"></i></span>
+        <span class="tool-txn-card-title">{{ group.label }}</span>
+        <span class="tool-txn-card-help">{{ group.help }}</span>
+        <span class="tool-txn-card-action">Open form <i class="fas fa-arrow-up-right-from-square ms-1" aria-hidden="true"></i></span>
+    </button>
+    {% endfor %}
+</div>
+
+<div class="modal fade tool-txn-modal" id="toolTxnModal" tabindex="-1"
+     aria-labelledby="txnFormTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            {# data-own-submit: the page script posts this form in the background and
+               reports the result in the entry-result dialogue box, so the shared
+               double-submit guard in core/forms.js must leave it alone. #}
+            <form method="POST" action="{{ txn_groups[0].options[0].action }}"
+                  id="toolTxnForm" class="tool-txn-modal-form" novalidate data-own-submit>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="txn_source" value="transaction">
+                <input type="hidden" name="txn_reference" id="txnReference" value="{{ txn_reference }}">
+
+                <div class="modal-header">
+                    <h5 class="modal-title mb-0">
+                        <i class="fas fa-file-signature me-2" aria-hidden="true"></i>
+                        <span id="txnFormTitle">Rent Out</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-3" data-txn-panels="common">
+                        <div class="col-md-6 d-none" id="txnTypeField">
+                            <label class="form-label" for="txnType">Transaction</label>
+                            <select name="txn_type" id="txnType" class="form-select" required>
+                                {% for group in txn_groups %}
+                                <optgroup label="{{ group.label }}" data-txn-group="{{ group.key }}">
+                                    {% for option in group.options %}
+                                    <option value="{{ option.key }}" data-group="{{ group.key }}">{{ option.label }}</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endfor %}
+                            </select>
+                            <small class="text-muted d-block" id="txnTypeHelp"></small>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="transaction_date">Date</label>
+                            <input type="date" name="transaction_date" id="transaction_date"
+                                   class="form-control" value="{{ today }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="txnReferenceValue">Reference</label>
+                            <input type="text" class="form-control tool-txn-mono" id="txnReferenceValue"
+                                   value="{{ txn_reference }}" readonly tabindex="-1">
+                            <small class="text-muted d-block">A repeated submission is ignored.</small>
+                        </div>
+                    </div>
+
+            <!-- ── rent out setup, step 2: where the tools come from ──────── -->
+            <div class="tool-txn-panel d-none" id="rentOutSourcePanel" data-txn-panels="rentout_source">
+                <h6><i class="fas fa-truck-fast me-1" aria-hidden="true"></i>2 · From where are the tools coming?</h6>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <div class="rentout-choices" role="radiogroup" aria-label="From where">
+                            <label class="rentout-choice">
+                                <input type="radio" name="rentout_from" value="store" class="form-check-input" checked>
+                                <span><i class="fas fa-warehouse me-1" aria-hidden="true"></i>From store<small>New rental — tools leave the warehouse</small></span>
+                            </label>
+                            <label class="rentout-choice">
+                                <input type="radio" name="rentout_from" value="site" class="form-check-input" data-loc-type="{{ rentout_site_loc }}">
+                                <span><i class="fas fa-diagram-project me-1" aria-hidden="true"></i>Transfer from site<small>Tools move on from one of our sites</small></span>
+                            </label>
+                            <label class="rentout-choice">
+                                <input type="radio" name="rentout_from" value="customer" class="form-check-input" data-loc-type="{{ rentout_customer_loc }}">
+                                <span><i class="fas fa-user-tie me-1" aria-hidden="true"></i>Transfer from customer<small>Tools move on from an outside customer</small></span>
+                            </label>
+                        </div>
+                        <small class="text-muted d-block mt-1">A transfer settles the previous holder and starts a fresh cycle for the next one.</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── tool lines leaving the store ───────────────────────────── -->
+            <div class="tool-txn-panel d-none" id="linesPanel" data-txn-panels="lines">
+                <h6><i class="fas fa-toolbox me-1" aria-hidden="true"></i>3 · Tools from the store</h6>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold mb-1" for="storeToolSearch">Find a tool — tick one or more</label>
+                        <input type="text" id="storeToolSearch" class="form-control"
+                               placeholder="Search tool name, code or category…" autocomplete="off"
+                               role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="storeToolList">
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted" id="storeToolCount" role="status"></div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-1" id="storeSelectVisibleBtn">Tick all shown</button>
+                    </div>
+                </div>
+                <div id="storeToolList" class="store-tool-list border rounded mt-2"
+                     role="listbox" aria-multiselectable="true" aria-label="Tools in store"></div>
+                <div class="table-responsive mt-2">
+                    <table class="table table-sm table-bordered table-striped align-middle tool-txn-sheet d-none" id="storeSelectedSheet">
+                        <caption class="caption-top">Ticked tools — fill quantity and rate per row</caption>
+                        <thead><tr>
+                            <th scope="col" class="col-idx">#</th>
+                            <th scope="col">Tool</th>
+                            <th scope="col" class="col-pieces" title="Tick the exact piece markings to send those pieces">Pieces / serial</th>
+                            <th scope="col" class="col-qty">Qty</th>
+                            <th scope="col" class="col-rate">Rate (PKR)</th>
+                            <th scope="col" class="col-action"><span class="visually-hidden">Remove</span></th>
+                        </tr></thead>
+                        <tbody id="storeSelectedRows"></tbody>
+                    </table>
+                    <div class="small text-muted" id="storeSelectedEmpty">Nothing ticked yet — tick tools in the list above.</div>
+                </div>
+                <div class="small text-danger mt-2 d-none" id="lineItemsError" role="alert"></div>
+                <div class="small text-muted mt-2">
+                    Checked against the store: a tool cannot go out for more than it holds,
+                    and one piece cannot go out twice in the same transaction.
+                    Tick the exact markings in <strong>Pieces / serial</strong> to send those
+                    pieces — the quantity follows the ticks, and a row you leave unticked
+                    sends the quantity you type.
+                </div>
+            </div>
+
+            <!-- ── transfer: from the current holder ──────────────────────── -->
+            <div class="tool-txn-panel d-none" id="transferSourcePanel" data-txn-panels="transfer_source">
+                <h6><i class="fas fa-location-dot me-1" aria-hidden="true"></i>3 · Tools at the current holder</h6>
+                <input type="hidden" name="transfer_selection_enabled" value="1">
+                {{ combo_select('source_key', 'transferSourceSelect', transfer_source_options,
+                                label='Current site / holder', placeholder='Search site or customer',
+                                hint='Only tools that are actually out are offered.') }}
+                <div class="mt-2">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="selectAllTransferHolders">
+                        <label class="form-check-label small" for="selectAllTransferHolders">All holders at this location</label>
+                    </div>
+                    <div id="transferHoldersList" class="border rounded p-2 mt-1" style="max-height:180px; overflow:auto;"></div>
+                </div>
+                <div class="row g-2 align-items-end mt-2">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold mb-1" for="transferLinesSearch">Find a tool in the list below</label>
+                        <input type="text" id="transferLinesSearch" class="form-control"
+                               placeholder="Search tool name, code or rental…" autocomplete="off">
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small text-muted" id="transferLinesCount" role="status"></div>
+                    </div>
+                </div>
+                <div id="transferLinesContainer" class="mt-2" aria-live="polite"></div>
+                <div class="small text-danger mt-2 d-none" id="transferError" role="alert"></div>
+            </div>
+
+            <!-- ── step 4: to whom — the choice, then its details ─────────── -->
+            <div class="tool-txn-panel d-none" id="rentToPanel" data-txn-panels="destination">
+                <h6><i class="fas fa-user-check me-1" aria-hidden="true"></i>4 · To — who receives the tools?</h6>
+                <div class="rentout-choices" role="radiogroup" aria-label="Rent to">
+                    <label class="rentout-choice">
+                        <input type="radio" name="rentout_to" value="internal" class="form-check-input">
+                        <span><i class="fas fa-diagram-project me-1" aria-hidden="true"></i>Our site<small>Issue to an HDC project</small></span>
+                    </label>
+                    <label class="rentout-choice">
+                        <input type="radio" name="rentout_to" value="external" class="form-check-input" checked>
+                        <span><i class="fas fa-user-tie me-1" aria-hidden="true"></i>Outside customer<small>Rent out to a customer</small></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- ── destination: outside customer (rent out / transfer) ────── -->
+            <div class="tool-txn-panel d-none" id="destinationCustomerPanel"
+                 data-txn-panels="destination" data-renter-type="external">
+                <h6><i class="fas fa-user-tie me-1" aria-hidden="true"></i>Customer</h6>
+                {{ combo_field('customer_name', 'txnCustomerName', customer_names,
+                               label='Customer name', placeholder='Type a name to search or add',
+                               hint='Existing customers are suggested; a new name is created in Parties automatically.',
+                               empty_text='No matching customer — type the name to add it') }}
+                <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label" for="customer_phone">Phone (optional)</label>
+                        <input type="text" name="customer_phone" id="customer_phone" class="form-control" placeholder="03xx-xxxxxxx">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="customer_address">Address (optional)</label>
+                        <input type="text" name="customer_address" id="customer_address" class="form-control" placeholder="Site / delivery address">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── destination: own company site (issue / transfer) ───────── -->
+            <div class="tool-txn-panel d-none" id="destinationSitePanel"
+                 data-txn-panels="destination" data-renter-type="internal">
+                <h6><i class="fas fa-diagram-project me-1" aria-hidden="true"></i>Own site / project</h6>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        {{ combo_select('project_id', 'txnProjectSelect', project_options,
+                                        label='Site / project', placeholder='Search site or client',
+                                        hint='Internal movements never create outside rental income.') }}
+                    </div>
+                    <div class="col-md-6">
+                        {# Stages are offered for the chosen site / project only. #}
+                        {{ combo_select('stage_id', 'txnStageSelect', stage_options,
+                                        label='Stage (optional)', placeholder='Search stage',
+                                        depends_on='txnProjectSelect', depends_key='project-id',
+                                        depends_wait='Choose the site / project first', depends_none='No stages on this site yet') }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── terms: how the rent is charged ─────────────────────────── -->
+            <div class="tool-txn-panel d-none" id="termsPanel" data-txn-panels="terms">
+                <h6><i class="fas fa-file-invoice-dollar me-1" aria-hidden="true"></i>5 · Rent type &amp; terms</h6>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="billing_type">Rent type</label>
+                        <select name="billing_type" id="billing_type" class="form-select">
+                            {% for mode in billing_modes %}
+                            <option value="{{ mode.key }}">{{ mode.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="rental_date">Rental start date</label>
+                        <input type="date" name="rental_date" id="rental_date" class="form-control" value="{{ today }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="expected_return_date">Expected return date</label>
+                        <input type="date" name="expected_return_date" id="expected_return_date" class="form-control">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── transfer: … and what the old holder is owed ────────────── -->
+            <div class="tool-txn-panel d-none" id="transferSettlementPanel" data-txn-panels="transfer_source">
+                <h6><i class="fas fa-scale-balanced me-1" aria-hidden="true"></i>6 · Settle the previous holder</h6>
+                <div class="tool-txn-summary mb-2" id="transferSettlementStatus" role="status" aria-live="polite">Choose a source to see its rent status.</div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="settle_choice">Outstanding rent</label>
+                        <select name="settle_choice" id="settle_choice" class="form-select">
+                            <option value="add_credit">Leave balance on credit (no cash now)</option>
+                            <option value="pay_now">Collect now into an account</option>
+                        </select>
+                    </div>
+                    <div class="col-md-8 d-none" id="transferPayNowFields">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                {{ combo_select('received_to_account_id', 'transferAccount', receiving_account_options,
+                                                label='Received into') }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="transfer_payment_mode">Method</label>
+                                <select name="payment_mode" id="transfer_payment_mode" class="form-select">
+                                    <option value="cash">Cash</option>
+                                    <option value="bank">Bank</option>
+                                    <option value="online">Online</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="transfer_payment_reference">Payment reference</label>
+                                <input type="text" name="payment_reference" id="transfer_payment_reference" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── return: who is bringing the tools back ───────────────────
+                 The holder is the first — and only — question: the sheet below
+                 then lists *everything* that site or customer still holds,
+                 across all of its open issues, with the issue each row belongs
+                 to.  Choosing an issue comes from the rows, never from a picker
+                 wedged between the holder and their tools. ─────────────────── -->
+            <div class="tool-txn-panel d-none" id="returnPanel" data-txn-panels="return">
+                <h6><i class="fas fa-rotate-left me-1" aria-hidden="true"></i>Return details</h6>
+                <input type="hidden" name="return_condition" id="returnCondition" value="partial">
+                <input type="hidden" name="return_date" id="returnDateHidden" value="{{ today }}">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label" for="returnHolderSelect">Return from — client or project / site</label>
+                        <select id="returnHolderSelect" class="form-select">
+                            <option value="">Choose who is returning the tools</option>
+                            {% for holder in return_holders %}
+                            <option value="{{ holder.key }}">{{ holder.label }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted d-block" id="returnRentalInfo"></small>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Receiving location</label>
+                        <input type="text" class="form-control" value="{{ store_label }}" readonly tabindex="-1">
+                        <small class="text-muted d-block">Returned pieces go back to the store.</small>
+                    </div>
+                </div>
+                <div id="returnItemRows" class="mt-3">
+                    <div class="small text-muted">Choose a client or project / site to see every tool still out with them.</div>
+                </div>
+            </div>
+
+            <!-- ── return: optional rent collection ───────────────────────── -->
+            <div class="tool-txn-panel d-none" id="settlementPanel" data-txn-panels="settlement">
+                <h6><i class="fas fa-hand-holding-dollar me-1" aria-hidden="true"></i>Collect rent with this return (optional)</h6>
+                <div class="tool-txn-summary mb-2" id="returnSettlementStatus" role="status" aria-live="polite">Choose a client or project / site to see its rent status.</div>
+                <div class="row g-3 mb-3" id="returnSettleField">
+                    <div class="col-md-6">
+                        <label class="form-label" for="returnSettleRental">Collect rent for — issue</label>
+                        <select name="settle_rental_id" id="returnSettleRental" class="form-select">
+                            <option value="">No rent to collect</option>
+                        </select>
+                        <small class="text-muted d-block">Money settles one issue; the tools come back from every issue ticked above.</small>
+                    </div>
+                </div>
+                <div class="row g-3" id="returnCashFields">
+                    <div class="col-md-4">
+                        <label class="form-label" for="payment_condition">Payment</label>
+                        <select name="payment_condition" id="payment_condition" class="form-select">
+                            <option value="no_payment">No payment now</option>
+                            <option value="partial">Part payment</option>
+                            <option value="full">Full settlement</option>
+                            <option value="credit">Move to credit</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="amount_paid">Amount received (PKR)</label>
+                        <input type="number" name="amount_paid" id="amount_paid" class="form-control" min="0" step="0.01" placeholder="0">
+                    </div>
+                    <div class="col-md-4">
+                        {{ combo_select('received_to_account_id', 'returnAccount', receiving_account_options,
+                                        label='Received into') }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="return_payment_mode">Method</label>
+                        <select name="payment_mode" id="return_payment_mode" class="form-select">
+                            <option value="cash">Cash</option>
+                            <option value="bank">Bank</option>
+                            <option value="online">Online</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="payment_reference">Payment reference</label>
+                        <input type="text" name="payment_reference" id="payment_reference" class="form-control">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="discount_amount">Discount (PKR)</label>
+                        <input type="number" name="discount_amount" id="discount_amount" class="form-control" min="0" step="0.01" placeholder="0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="discount_reason">Discount reason</label>
+                        <select name="discount_reason" id="discount_reason" class="form-select">
+                            {% for key, label in adjustment_reasons %}
+                            <option value="{{ key }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <input type="text" name="discount_notes" class="form-control" placeholder="Discount note (optional)">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── rent receipt ───────────────────────────────────────────── -->
+            <div class="tool-txn-panel d-none" id="paymentPanel" data-txn-panels="payment" data-rental-picker="payment">
+                <h6><i class="fas fa-money-bill-wave me-1" aria-hidden="true"></i>Rent receipt</h6>
+                <input type="hidden" name="payment_date" id="paymentDateHidden" value="{{ today }}">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        {{ combo_select('rental_id', 'paymentRentalSelect', rental_picker_options[amount_due],
+                                        label='Rental / outstanding invoice reference',
+                                        placeholder='Search rental code or holder') }}
+                        <small class="text-muted d-block" id="paymentRentalInfo"></small>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="amount">Amount received (PKR)</label>
+                        <input type="number" name="amount" id="amount" class="form-control" min="0.01" step="0.01" placeholder="0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="payment_mode">Payment method</label>
+                        <select name="payment_mode" id="payment_mode" class="form-select">
+                            <option value="cash">Cash</option>
+                            <option value="bank">Bank</option>
+                            <option value="online">Online</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        {{ combo_select('received_to_account_id', 'paymentAccount', receiving_account_options,
+                                        label='Received into (cash / bank account)') }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="reference">Payment reference</label>
+                        <input type="text" name="reference" id="reference" class="form-control" placeholder="Slip / cheque / transaction ID">
+                    </div>
+                    <div class="col-12">
+                        <div class="tool-txn-summary" id="paymentOutstandingInfo">
+                            Pick a rental to see what is still outstanding. A payment never moves a tool.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── credit / waive-off ─────────────────────────────────────── -->
+            <div class="tool-txn-panel d-none" id="adjustmentPanel" data-txn-panels="adjustment" data-rental-picker="adjustment">
+                <h6><i class="fas fa-percent me-1" aria-hidden="true"></i>Credit / waive-off</h6>
+                <input type="hidden" name="discount_date" id="discountDateHidden" value="{{ today }}">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        {{ combo_select('rental_id', 'adjustRentalSelect', rental_picker_options[amount_due],
+                                        label='Rental / outstanding invoice reference',
+                                        placeholder='Search rental code or holder') }}
+                        <small class="text-muted d-block" id="adjustRentalInfo"></small>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="adjust_amount">Adjustment amount (PKR)</label>
+                        <input type="number" name="amount" id="adjust_amount" class="form-control" min="0.01" step="0.01">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="adjust_reason">Reason</label>
+                        <select name="reason" id="adjust_reason" class="form-select">
+                            {% for key, label in adjustment_reasons %}
+                            <option value="{{ key }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <div class="tool-txn-summary">
+                            Reduces what the customer owes without receiving cash. It is posted to
+                            Accounts with its reason and never changes tool quantities.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── damage / loss ──────────────────────────────────────────── -->
+            <div class="tool-txn-panel d-none" id="damagePanel" data-txn-panels="damage">
+                <h6><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>Damage / loss</h6>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="damage_source">Where were the pieces?</label>
+                        <select name="damage_source" id="damage_source" class="form-select">
+                            <option value="store">In the store</option>
+                            <option value="rental">Out with a site / customer</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="damage_reason">Reason</label>
+                        <select name="damage_reason" id="damage_reason" class="form-select">
+                            {% for key, label in damage_reasons %}
+                            <option value="{{ key }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-none" id="damageRentalField">
+                        {{ combo_select('rental_id', 'damageRentalSelect', rental_picker_options[tools_out],
+                                        label='Rental the pieces are out on') }}
+                        <select name="rental_item_id" id="damageRentalItem" class="form-select mt-2 d-none"></select>
+                    </div>
+                </div>
+                <div class="mt-2" id="damageStoreFields">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-6">
+                            {{ combo_select('tool_id', 'damageToolSelect', tool_options,
+                                            label='Tool', placeholder='Search tool name or code') }}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="damage_qty">Quantity</label>
+                            <input type="number" name="qty" id="damage_qty" class="form-control" min="0" step="0.1">
+                        </div>
+                        <div class="col-md-3">
+                            <div class="panel-hint">Or tick the exact piece markings below; a ticked list wins over the quantity.</div>
+                        </div>
+                    </div>
+                    <div class="border rounded p-2 mt-2" id="damageSerialList" style="max-height:180px; overflow:auto;">
+                        <span class="small text-muted">Choose a tool to list the pieces in the store.</span>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2" id="damageRentalHint"></div>
+            </div>
+
+            <!-- ── send for maintenance ───────────────────────────────────── -->
+            <div class="tool-txn-panel d-none" id="maintenanceSendPanel" data-txn-panels="maintenance_send">
+                <h6><i class="fas fa-screwdriver-wrench me-1" aria-hidden="true"></i>Send pieces for maintenance</h6>
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-8">
+                        {{ combo_select('tool_id', 'maintenanceToolSelect', tool_options,
+                                        label='Tool', placeholder='Search tool name or code') }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="maintenance_reason">Reason (optional)</label>
+                        <input type="text" name="maintenance_reason" id="maintenance_reason" class="form-control" placeholder="Service, repair, calibration…">
+                    </div>
+                </div>
+                <div class="border rounded p-2 mt-2" id="maintenanceSendList" style="max-height:200px; overflow:auto;">
+                    <span class="small text-muted">Choose a tool to list the pieces in the store.</span>
+                </div>
+                <div class="small text-muted mt-2">
+                    Pieces stay owned and keep their movement history; they stop being offered for
+                    rent until they come back.
+                </div>
+            </div>
+
+            <!-- ── back from maintenance ──────────────────────────────────── -->
+            <div class="tool-txn-panel d-none" id="maintenanceReturnPanel" data-txn-panels="maintenance_return">
+                <h6><i class="fas fa-clipboard-check me-1" aria-hidden="true"></i>Back from maintenance</h6>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="maintenance_condition">Outcome</label>
+                        <select name="maintenance_condition" id="maintenance_condition" class="form-select">
+                            <option value="good">Repaired — back in store</option>
+                            <option value="damaged">Not repairable — write off (damaged)</option>
+                            <option value="lost">Lost at the workshop — write off</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="border rounded p-2 mt-2" id="maintenanceReturnList" style="max-height:220px; overflow:auto;">
+                    <span class="small text-muted">Nothing is with the workshop right now.</span>
+                </div>
+            </div>
+
+            <!-- ── notes: asked last, whatever the transaction is ───────────
+                 No data-txn-panels here on purpose — the panel switcher only
+                 touches blocks that declare one, so this stays open (and
+                 enabled) for every transaction, exactly as it did while it sat
+                 in the common row at the top. ────────────────────────────── -->
+            <div class="tool-txn-panel" id="txnNotesPanel">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label" for="txnNotes">Notes</label>
+                        <input type="text" name="notes" id="txnNotes" class="form-control"
+                               placeholder="Anything the next person needs to know">
+                    </div>
+                </div>
+            </div>
+                </div>
+
+                <div class="modal-footer d-flex flex-wrap align-items-center gap-2" id="txnSubmitRow">
+                    <button type="submit" class="btn btn-success" id="txnSubmitButton">
+                        <i class="fas fa-check me-1" aria-hidden="true"></i><span id="txnSubmitLabel">Create Rental</span>
+                    </button>
+                    <button type="reset" class="btn btn-outline-secondary" id="txnResetButton">Clear</button>
+                    <span class="small text-danger d-none me-auto" id="txnFormError" role="alert"></span>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script id="toolTxnConfig" type="application/json">{{ txn_config | tojson }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/hdc_static/js/pages/tool_txn.js?v={{ hdc_asset_stamp }}"></script>
+{% endblock %}

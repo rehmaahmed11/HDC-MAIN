@@ -56,6 +56,18 @@ def _inject_alert_count():
     return dict(alert_count=count, fmt_pkt=_fmt_pkt, csrf_token=_csrf_token())
 
 
+def _nav_sections():
+    """The sidebar, resolved from :mod:`hdc.core.navigation` (see A2 in the PRD).
+
+    Exposed as a template global so ``base.html`` renders data instead of
+    declaring an 82-line literal.  Resolution is per request because
+    ``url_for`` needs an application context.  A missing endpoint raises here,
+    which surfaces the breakage in a test instead of in a broken sidebar.
+    """
+    from hdc.core.navigation import build_sections
+    return build_sections()
+
+
 def _ensure_db_runtime_ready():
     from hdc.core.bootstrap import _ensure_bootstrap_once
     # Inspect the active SQLAlchemy engine rather than a module-global path.
@@ -212,7 +224,11 @@ ACCESS_MATRIX_PUBLIC_PREFIXES = ('/hdc/login', '/hdc/logout', '/hdc_static', '/s
 
 # Exact public paths.  ``/`` cannot live in the prefix tuple above: as a prefix
 # it would match every path and make the whole matrix useless.
-ACCESS_MATRIX_PUBLIC_EXACT = ('/',)
+# Routes reachable with no session at all.  '/healthz' is here for the same
+# reason it is in route_access.PUBLIC_ENDPOINTS: a health check the deployment
+# cannot call is not a health check (PRD D5).  It answers with a status word
+# and a version only, so exposing it reveals nothing about the data.
+ACCESS_MATRIX_PUBLIC_EXACT = ('/', '/healthz')
 
 
 # Matching is longest-prefix-wins, so a specific rule such as

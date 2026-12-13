@@ -24,10 +24,16 @@ PAGES=['/hdc/','/hdc/projects','/hdc/workers','/hdc/timekeeping','/hdc/payroll/g
        '/hdc/accounts/money-center','/hdc/accounts/cashflow','/hdc/accounts/cashflow/register',
        '/hdc/accounts/cashflow/reconciliation','/hdc/accounts/reconciliation',
        '/hdc/office-management','/hdc/tool-rental','/hdc/project-estimation',
-       '/hdc/reports','/hdc/settings','/hdc/users']
+       '/hdc/accounts/loans', '/hdc/reports','/hdc/settings','/hdc/users']
 
 _ACTIVE_RESULT = None
 _ACTIVE_OUTPUT = None
+
+# Sections every finished run must leave in the evidence file; the
+# completeness guard at the end of main() asserts these are present.
+_REQUIRED_KEYS = ('pages', 'flows', 'page_errors', 'console_errors',
+                  'failed_requests', 'bad_responses', 'third_party_requests',
+                  'download_navigations')
 
 
 def _save_uncaught_browser_failure(exc_type, exc, tb):
@@ -220,7 +226,28 @@ def main():
             server.shutdown();thread.join(timeout=5)
             with app.app_context():db.session.remove();db.engine.dispose()
     Path(args.output).write_text(json.dumps(result,indent=2)+'\n')
-    assert not any(result[k] for k in ('page_errors','console_errors','failed_requests','bad_responses','third_party_requests')),result
+    # Completeness guard.  The checks below only inspect collected rows, so a
+    # run that collected nothing used to pass green with an empty evidence
+    # file (seen in CI: a 1.4 KB artifact and a 74-second smoke that could not
+    # have driven 2 viewports x 26 pages plus the form flows).  Require the
+    # work to have actually happened before accepting the result.
+    expected_renders = 2 * (len(PAGES) + 1)  # 2 viewports x (PAGES + project detail)
+    missing = [k for k in _REQUIRED_KEYS if k not in result]
+    assert not missing, f'evidence is missing sections {missing}'
+    assert len(result['pages']) == expected_renders, (
+        f"only {len(result['pages'])} of {expected_renders} page renders were checked")
+    assert not [r for r in result['pages'] if r.get('status') != 200], 'a checked page did not return 200'
+    assert len(result['flows']) >= 8, (
+        f"only {len(result['flows'])} flows were verified: {result['flows']}")
+    # Assert per key rather than dumping the whole evidence dict: GitHub
+    # truncates an assertion message at 3000 characters, and the dict is far
+    # larger than that, so the old form hid which list actually had entries.
+    for key in ('page_errors','console_errors','failed_requests','bad_responses',
+                'third_party_requests'):
+        offenders = result[key]
+        assert not offenders, (
+            f'{len(offenders)} entr{"y" if len(offenders) == 1 else "ies"} in '
+            f'{key}: {json.dumps(offenders[:10], indent=1)[:2000]}')
     assert not any(row['horizontal_overflow'] for row in result['pages'])
     print(f"Browser PASS: {len(result['pages'])} desktop/mobile renders, {len(result['flows'])} verified flows")
 

@@ -1,0 +1,2962 @@
+{
+  "note": "Frozen public surface. Regenerate only with --update, and only when a removal is intentional. Additions never need an update.",
+  "rules": [
+    {
+      "url": "/",
+      "endpoint": "hdc_root",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/account/<int:account_id>",
+      "endpoint": "api_accounts_account_item",
+      "methods": [
+        "DELETE",
+        "PUT"
+      ]
+    },
+    {
+      "url": "/api/accounts/create_account",
+      "endpoint": "api_accounts_create_account",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/accounts/create_transaction",
+      "endpoint": "api_accounts_create_transaction",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/accounts/dashboard_subgroups",
+      "endpoint": "api_accounts_dashboard_subgroups",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/dashboard_summary",
+      "endpoint": "api_accounts_dashboard_summary",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/forensic_report",
+      "endpoint": "api_accounts_forensic_report",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/list_accounts_with_balances",
+      "endpoint": "api_accounts_list_accounts_with_balances",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/money_accounts",
+      "endpoint": "api_accounts_money_accounts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/money_entry_config",
+      "endpoint": "api_accounts_money_entry_config",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/money_flows",
+      "endpoint": "api_accounts_money_flows",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/money_kpis",
+      "endpoint": "api_accounts_money_kpis",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/money_pending",
+      "endpoint": "api_accounts_money_pending",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/pending_context",
+      "endpoint": "api_accounts_pending_context",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/reconciliation_summary",
+      "endpoint": "api_accounts_reconciliation_summary",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/accounts/transaction_history",
+      "endpoint": "api_accounts_transaction_history",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase",
+      "endpoint": "api_v2_purchase_root",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/deliveries",
+      "endpoint": "api_v2_deliveries",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/deliveries/<int:delivery_id>",
+      "endpoint": "api_v2_delivery_item",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/kpis",
+      "endpoint": "api_v2_kpis",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/material-available",
+      "endpoint": "api_v2_material_available",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/material-stock",
+      "endpoint": "api_v2_material_stock_list",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/material-stock-scope",
+      "endpoint": "api_v2_material_stock_scope",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/materials",
+      "endpoint": "api_v2_materials",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/materials/<int:material_id>",
+      "endpoint": "api_v2_material_item",
+      "methods": [
+        "DELETE",
+        "PUT"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/payments",
+      "endpoint": "api_v2_payments",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/purchases",
+      "endpoint": "api_v2_purchases",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/purchases/<int:purchase_id>",
+      "endpoint": "api_v2_purchase_item",
+      "methods": [
+        "DELETE",
+        "PUT"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/recalculate-stock",
+      "endpoint": "api_v2_recalculate_stock",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/supplier-ledger",
+      "endpoint": "api_v2_supplier_ledger",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/suppliers",
+      "endpoint": "api_v2_suppliers",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/suppliers/<int:supplier_id>",
+      "endpoint": "api_v2_supplier_item",
+      "methods": [
+        "DELETE",
+        "PUT"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/suppliers/<int:supplier_id>/balance",
+      "endpoint": "api_v2_supplier_balance",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/usage",
+      "endpoint": "api_v2_usage",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/usage-po-options",
+      "endpoint": "api_v2_usage_po_options",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/api/v2/purchase/usage/<int:usage_id>",
+      "endpoint": "api_v2_usage_item",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "url": "/hdc/",
+      "endpoint": "hdc_dashboard",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/access",
+      "endpoint": "hdc_access_home",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts",
+      "endpoint": "hdc_accounts",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/<int:account_id>/edit",
+      "endpoint": "hdc_account_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/<int:account_id>/ledger",
+      "endpoint": "hdc_account_ledger",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/cashflow",
+      "endpoint": "hdc_cashflow",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/cashflow/export",
+      "endpoint": "hdc_cashflow_export",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/cashflow/reconciliation",
+      "endpoint": "hdc_cashflow_reconciliation",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/cashflow/register",
+      "endpoint": "hdc_cashflow_register",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/cashflow/register/export",
+      "endpoint": "hdc_cashflow_register_export",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/cashflow/report",
+      "endpoint": "hdc_cashflow_report",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/entries",
+      "endpoint": "hdc_accounts_entries",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/hub",
+      "endpoint": "hdc_accounts_hub",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/kpi/<string:metric>",
+      "endpoint": "hdc_accounts_kpi_detail",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/manage",
+      "endpoint": "hdc_accounts_manage",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/manage/export",
+      "endpoint": "hdc_accounts_manage_export",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/money-center",
+      "endpoint": "hdc_money_center",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/money-center/api/accounts",
+      "endpoint": "hdc_money_center_api_accounts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/money-center/api/diagram",
+      "endpoint": "hdc_money_center_api_diagram",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/money-center/api/entry-config",
+      "endpoint": "hdc_money_center_api_entry_config",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/money-center/api/flows",
+      "endpoint": "hdc_money_center_api_flows",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/money-center/api/kpis",
+      "endpoint": "hdc_money_center_api_kpis",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/money-center/api/pending",
+      "endpoint": "hdc_money_center_api_pending",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/money-center/api/quick-post",
+      "endpoint": "hdc_money_center_api_quick_post",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/new",
+      "endpoint": "hdc_account_new",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/new-transaction",
+      "endpoint": "hdc_new_transaction",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/new-transaction/account",
+      "endpoint": "hdc_new_transaction_account",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/new-transaction/party",
+      "endpoint": "hdc_new_transaction_party",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/new-transaction/project",
+      "endpoint": "hdc_new_transaction_project",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/new-transaction/subcategories",
+      "endpoint": "hdc_new_transaction_subcategories",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/reconciliation",
+      "endpoint": "hdc_accounts_reconciliation",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared",
+      "endpoint": "hdc_shared_expenses",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses",
+      "endpoint": "hdc_shared_expense_list",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses.csv",
+      "endpoint": "hdc_shared_expenses_export",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/<int:expense_id>",
+      "endpoint": "hdc_shared_expense_detail",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/<int:expense_id>/delete",
+      "endpoint": "hdc_shared_expense_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/<int:expense_id>/edit",
+      "endpoint": "hdc_shared_expense_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/<int:expense_id>/link",
+      "endpoint": "hdc_shared_expense_link",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/<int:expense_id>/pay",
+      "endpoint": "hdc_shared_expense_pay",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/<int:expense_id>/restore",
+      "endpoint": "hdc_shared_expense_restore",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/<int:expense_id>/unlink",
+      "endpoint": "hdc_shared_expense_unlink",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/<int:expense_id>/void",
+      "endpoint": "hdc_shared_expense_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/expenses/new",
+      "endpoint": "hdc_shared_expense_new",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/parties",
+      "endpoint": "hdc_shared_parties",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/report",
+      "endpoint": "hdc_shared_report",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/report.csv",
+      "endpoint": "hdc_shared_report_export",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/shared/settlements",
+      "endpoint": "hdc_shared_settlements",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/transactions/<int:txn_id>/edit",
+      "endpoint": "hdc_account_transaction_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/transactions/<int:txn_id>/receipt",
+      "endpoint": "hdc_account_transaction_receipt",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/accounts/transactions/find",
+      "endpoint": "hdc_account_transaction_find",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/admin/maintenance/run",
+      "endpoint": "hdc_admin_maintenance_run",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/alerts",
+      "endpoint": "hdc_alerts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/alerts/<int:aid>/resolve",
+      "endpoint": "hdc_alerts_resolve",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/api/expense_categories",
+      "endpoint": "hdc_api_expense_categories_options",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/formula_vars/<int:fid>",
+      "endpoint": "hdc_api_formula_vars",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/material_stock/<int:mid>",
+      "endpoint": "hdc_api_material_stock",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/next_office_staff_code",
+      "endpoint": "hdc_api_next_office_staff_code",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/next_project_code",
+      "endpoint": "hdc_api_next_project_code",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/next_worker_code",
+      "endpoint": "hdc_api_next_worker_code",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/office_expense_categories",
+      "endpoint": "hdc_api_office_expense_categories",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/api/office_expense_categories/<int:category_id>",
+      "endpoint": "hdc_api_office_expense_category",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "url": "/hdc/api/office_staff",
+      "endpoint": "hdc_api_office_staff_options",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/project_stages/<int:pid>",
+      "endpoint": "hdc_api_project_stages",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/project_stages/<int:project_id>",
+      "endpoint": "hdc_api_project_stages_options",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/row_actors",
+      "endpoint": "hdc_api_row_actors",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/subcontractors",
+      "endpoint": "hdc_api_subcontractors_options",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/suppliers",
+      "endpoint": "hdc_api_suppliers_options",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/audit",
+      "endpoint": "hdc_api_tool_audit",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/dashboard",
+      "endpoint": "hdc_api_tool_dashboard",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/receiving-accounts",
+      "endpoint": "hdc_api_receiving_accounts",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/rental/<int:rental_id>/pending-items",
+      "endpoint": "hdc_api_rental_pending_items",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/serials/<int:serial_id>/rename",
+      "endpoint": "hdc_api_serial_rename",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/serials/<int:serial_id>/status",
+      "endpoint": "hdc_api_serial_status",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/serials/create",
+      "endpoint": "hdc_api_serials_create",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/serials/in-store",
+      "endpoint": "hdc_api_serials_in_store",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/serials/inventory-summary",
+      "endpoint": "hdc_api_serials_inventory_summary",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/serials/out-of-store",
+      "endpoint": "hdc_api_serials_out_of_store",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/serials/tool/<int:tool_id>/available",
+      "endpoint": "hdc_api_serials_for_tool",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/tools-available",
+      "endpoint": "hdc_api_tools_available",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/tool-rental/tools/<int:tool_id>/summary",
+      "endpoint": "hdc_api_tool_summary",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/api/workers",
+      "endpoint": "hdc_api_workers_options",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/attendance",
+      "endpoint": "hdc_attendance",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/cost-entries/<string:scope>/<int:target_id>/<string:head>",
+      "endpoint": "hdc_cost_entries",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/estimation",
+      "endpoint": "hdc_estimation",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/estimation/formulas",
+      "endpoint": "hdc_formulas",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/event-recorder",
+      "endpoint": "hdc_event_recorder",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/expense_categories",
+      "endpoint": "hdc_expense_categories",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/expenses",
+      "endpoint": "hdc_expenses",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/expenses/<int:eid>/delete",
+      "endpoint": "hdc_expense_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/expenses/<int:eid>/edit",
+      "endpoint": "hdc_expense_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/kpi/<string:metric>",
+      "endpoint": "hdc_kpi_detail",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/labour-card",
+      "endpoint": "hdc_labour_card",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/login",
+      "endpoint": "hdc_login",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/logout",
+      "endpoint": "hdc_logout",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/materials",
+      "endpoint": "hdc_materials",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/materials/usage",
+      "endpoint": "hdc_material_usage",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management",
+      "endpoint": "hdc_office_management",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/allowance-categories",
+      "endpoint": "hdc_allowance_categories",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/allowance-categories/<int:cid>/edit",
+      "endpoint": "hdc_allowance_category_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/allowance-categories/<int:cid>/toggle",
+      "endpoint": "hdc_allowance_category_toggle",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/expenses",
+      "endpoint": "hdc_office_expenses",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/expenses/<int:eid>/delete",
+      "endpoint": "hdc_office_expense_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/expenses/<int:eid>/edit",
+      "endpoint": "hdc_office_expense_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff",
+      "endpoint": "hdc_office_staff_home",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/allowances",
+      "endpoint": "hdc_office_staff_allowances",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/allowances/<int:aid>/edit",
+      "endpoint": "hdc_office_staff_allowance_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/allowances/<int:aid>/remove",
+      "endpoint": "hdc_office_staff_allowance_remove",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/edit",
+      "endpoint": "hdc_office_staff_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/ledger",
+      "endpoint": "hdc_office_staff_ledger",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/ledger/<int:lid>/edit",
+      "endpoint": "hdc_office_staff_ledger_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/ledger/<int:lid>/void",
+      "endpoint": "hdc_office_staff_ledger_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/payment",
+      "endpoint": "hdc_office_staff_payment",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/payment/<int:lid>/receipt",
+      "endpoint": "hdc_office_staff_payment_receipt",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/<int:sid>/toggle",
+      "endpoint": "hdc_office_staff_toggle",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/attendance",
+      "endpoint": "hdc_office_staff_attendance",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/office-management/staff/ledger",
+      "endpoint": "hdc_office_staff_ledger_list",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/parties",
+      "endpoint": "hdc_parties",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/parties/<int:party_id>",
+      "endpoint": "hdc_party_ledger",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/payroll",
+      "endpoint": "hdc_payroll",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/payroll/<int:run_id>/delete",
+      "endpoint": "hdc_payroll_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/payroll/<int:run_id>/salary-cards",
+      "endpoint": "hdc_payroll_salary_cards",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/payroll/generate",
+      "endpoint": "hdc_payroll_generate",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/payroll/history",
+      "endpoint": "hdc_payroll_history",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/payroll/salary-cards",
+      "endpoint": "hdc_payroll_salary_cards_page",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/personal-management",
+      "endpoint": "hdc_personal_management",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/personal-management/categories",
+      "endpoint": "hdc_personal_expense_categories",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/personal-management/categories/<int:cat_id>/activate",
+      "endpoint": "hdc_personal_category_activate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/personal-management/categories/<int:cat_id>/suspend",
+      "endpoint": "hdc_personal_category_suspend",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/personal-management/expenses",
+      "endpoint": "hdc_personal_expenses",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/personal-management/expenses/<int:eid>/void",
+      "endpoint": "hdc_personal_expense_void",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/project-estimation",
+      "endpoint": "hdc_project_estimation",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/projects",
+      "endpoint": "hdc_projects",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>",
+      "endpoint": "hdc_project_detail",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>/add_subcontractor",
+      "endpoint": "hdc_add_subcontractor",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>/bulk_stages",
+      "endpoint": "hdc_bulk_add_stages",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>/edit",
+      "endpoint": "hdc_edit_project",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>/owner_payment",
+      "endpoint": "hdc_add_owner_payment",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>/owner_payment/<int:oid>/delete",
+      "endpoint": "hdc_delete_owner_payment",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>/owner_payment/<int:oid>/receipt",
+      "endpoint": "hdc_owner_payment_receipt",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>/owner_payment/<int:oid>/restore",
+      "endpoint": "hdc_restore_owner_payment",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/projects/<int:pid>/stage/add",
+      "endpoint": "hdc_add_stage",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/projects/add",
+      "endpoint": "hdc_add_project",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2",
+      "endpoint": "hdc_purchase_v2_page",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/categories",
+      "endpoint": "hdc_purchase_v2_categories",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/categories/<int:category_id>/delete",
+      "endpoint": "hdc_purchase_v2_category_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/categories/<int:category_id>/edit",
+      "endpoint": "hdc_purchase_v2_category_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/categories/assign",
+      "endpoint": "hdc_purchase_v2_categories_assign",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/categories/sync-purchases",
+      "endpoint": "hdc_purchase_v2_categories_sync_purchases",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/delivered",
+      "endpoint": "hdc_purchase_v2_delivered",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/delivered/<int:delivery_id>/edit",
+      "endpoint": "hdc_purchase_v2_delivery_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/delivered/<int:delivery_id>/void",
+      "endpoint": "hdc_purchase_v2_delivery_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/delivered/transfer",
+      "endpoint": "hdc_purchase_v2_delivery_transfer",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/items",
+      "endpoint": "hdc_purchase_v2_items",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/items/<int:material_id>",
+      "endpoint": "hdc_purchase_v2_item_detail",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/materials",
+      "endpoint": "hdc_purchase_v2_materials",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/materials/<int:material_id>/delete",
+      "endpoint": "hdc_purchase_v2_material_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/materials/<int:material_id>/edit",
+      "endpoint": "hdc_purchase_v2_material_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/purchases",
+      "endpoint": "hdc_purchase_v2_purchases",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/purchases/<int:purchase_id>/delete",
+      "endpoint": "hdc_purchase_v2_purchase_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/purchases/<int:purchase_id>/edit",
+      "endpoint": "hdc_purchase_v2_purchase_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/stock",
+      "endpoint": "hdc_purchase_v2_stock",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers",
+      "endpoint": "hdc_purchase_v2_suppliers",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers-by-site",
+      "endpoint": "hdc_purchase_v2_suppliers_by_site",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>",
+      "endpoint": "hdc_purchase_v2_supplier_detail",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>/categories/<int:category_id>/remove",
+      "endpoint": "hdc_purchase_v2_supplier_category_remove",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>/categories/add",
+      "endpoint": "hdc_purchase_v2_supplier_category_add",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>/edit",
+      "endpoint": "hdc_purchase_v2_supplier_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>/payment",
+      "endpoint": "hdc_purchase_v2_supplier_payment",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>/purchase",
+      "endpoint": "hdc_purchase_v2_supplier_purchase",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>/sites/<int:project_id>/remove",
+      "endpoint": "hdc_purchase_v2_supplier_site_remove",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>/sites/add",
+      "endpoint": "hdc_purchase_v2_supplier_site_add",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/suppliers/<int:supplier_id>/suspend",
+      "endpoint": "hdc_purchase_v2_supplier_suspend",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/usage",
+      "endpoint": "hdc_purchase_v2_usage_page",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/usage/<int:usage_id>/edit",
+      "endpoint": "hdc_purchase_v2_usage_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchase-v2/usage/<int:usage_id>/void",
+      "endpoint": "hdc_purchase_v2_usage_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/purchases",
+      "endpoint": "hdc_purchases",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/reports",
+      "endpoint": "hdc_reports",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/reports/export/materials",
+      "endpoint": "hdc_export_materials",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/reports/export/profitability",
+      "endpoint": "hdc_export_profitability",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/reports/export/salary",
+      "endpoint": "hdc_export_salary",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/reports/glance",
+      "endpoint": "hdc_reports_glance",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/reports/project/<int:pid>/csv",
+      "endpoint": "hdc_project_report_csv",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/reports/project/<int:pid>/pdf",
+      "endpoint": "hdc_project_report_pdf",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/reports/project/<int:pid>/xlsx",
+      "endpoint": "hdc_project_report_xlsx",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/settings",
+      "endpoint": "hdc_settings",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/settings/backup/<path:filename>/download",
+      "endpoint": "hdc_settings_backup_download",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/stage-library",
+      "endpoint": "hdc_stage_library",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/<int:sid>/delete",
+      "endpoint": "hdc_delete_stage",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/<int:sid>/drawings/upload",
+      "endpoint": "hdc_stage_drawings_upload",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/<int:sid>/edit",
+      "endpoint": "hdc_edit_stage",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/<int:sid>/ledger",
+      "endpoint": "hdc_stage_ledger",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/stage/<int:sid>/shift/company",
+      "endpoint": "hdc_stage_shift_to_company",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/<int:sid>/shift/subcontractor",
+      "endpoint": "hdc_stage_shift_to_subcontractor",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/<int:sid>/status",
+      "endpoint": "hdc_stage_status",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/<int:sid>/sub-progress",
+      "endpoint": "hdc_stage_sub_progress",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/drawing/<int:did>/delete",
+      "endpoint": "hdc_stage_drawing_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/drawing/<int:did>/replace",
+      "endpoint": "hdc_stage_drawing_replace",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/stage/drawing/<int:did>/view",
+      "endpoint": "hdc_stage_drawing_view",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/stages",
+      "endpoint": "hdc_stage_overview",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/attendance",
+      "endpoint": "hdc_subcontractor_attendance",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/attendance_page",
+      "endpoint": "hdc_subcontractor_attendance_page",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/events/rebuild",
+      "endpoint": "hdc_subcontractor_events_rebuild",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/labour_attendance",
+      "endpoint": "hdc_subcontractor_labour_attendance",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/labour_attendance/<int:rid>/delete",
+      "endpoint": "hdc_subcontractor_labour_attendance_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/ledger",
+      "endpoint": "hdc_subcontractor_ledger",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/pay",
+      "endpoint": "hdc_pay_subcontractor",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/payment/<int:pid>/receipt",
+      "endpoint": "hdc_subcontractor_payment_receipt",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/payments",
+      "endpoint": "hdc_subcontractor_payment_page",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/progress",
+      "endpoint": "hdc_subcontractor_progress",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/team_attendance",
+      "endpoint": "hdc_subcontractor_team_attendance",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/team_attendance/<int:rid>/delete",
+      "endpoint": "hdc_subcontractor_team_attendance_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/workers",
+      "endpoint": "hdc_subcontractor_add_worker",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/workers/<int:wid>/edit",
+      "endpoint": "hdc_subcontractor_worker_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/workers/<int:wid>/ledger",
+      "endpoint": "hdc_subcontractor_worker_ledger",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/workers/<int:wid>/pay",
+      "endpoint": "hdc_subcontractor_worker_pay",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractor/<int:sid>/workers/<int:wid>/toggle",
+      "endpoint": "hdc_subcontractor_worker_toggle",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/subcontractors",
+      "endpoint": "hdc_subcontractors",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/timekeeping",
+      "endpoint": "hdc_attendance",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/timekeeping/<int:tid>/delete",
+      "endpoint": "hdc_delete_attendance",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/timekeeping/<int:tid>/edit",
+      "endpoint": "hdc_edit_attendance",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/timekeeping/<int:tid>/reactivate",
+      "endpoint": "hdc_reactivate_attendance",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/timekeeping/status",
+      "endpoint": "hdc_timekeeping_status",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental",
+      "endpoint": "hdc_tool_rental",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>",
+      "endpoint": "hdc_tool_rental_detail",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>/discount",
+      "endpoint": "hdc_tool_rental_add_discount",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>/edit",
+      "endpoint": "hdc_tool_rental_edit",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>/payment",
+      "endpoint": "hdc_tool_rental_payment",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>/restore",
+      "endpoint": "hdc_tool_rental_restore",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>/return",
+      "endpoint": "hdc_tool_rental_return",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>/transfer",
+      "endpoint": "hdc_tool_rental_transfer",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>/update",
+      "endpoint": "hdc_tool_rental_update",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/<int:rental_id>/void",
+      "endpoint": "hdc_tool_rental_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit",
+      "endpoint": "hdc_tool_rental_audit",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit/<int:audit_id>",
+      "endpoint": "hdc_tool_rental_audit_sheet",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit/<int:audit_id>/adjust",
+      "endpoint": "hdc_tool_rental_audit_adjust",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit/<int:audit_id>/close",
+      "endpoint": "hdc_tool_rental_audit_close",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit/<int:audit_id>/reopen",
+      "endpoint": "hdc_tool_rental_audit_reopen",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit/<int:audit_id>/save",
+      "endpoint": "hdc_tool_rental_audit_save",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit/<int:audit_id>/void",
+      "endpoint": "hdc_tool_rental_audit_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit/count",
+      "endpoint": "hdc_tool_rental_audit_new",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/audit/start",
+      "endpoint": "hdc_tool_rental_audit_start",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/category/<int:category_id>/delete",
+      "endpoint": "hdc_tool_rental_category_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/category/<int:category_id>/edit",
+      "endpoint": "hdc_tool_rental_category_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/create",
+      "endpoint": "hdc_tool_rental_create",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/dashboard",
+      "endpoint": "hdc_tool_rental_dashboard",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/discount/<int:discount_id>/void",
+      "endpoint": "hdc_tool_rental_discount_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/glance",
+      "endpoint": "hdc_tool_rental_glance",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory",
+      "endpoint": "hdc_tool_rental_inventory",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/<int:tool_id>/delete",
+      "endpoint": "hdc_tool_rental_tool_delete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/<int:tool_id>/edit",
+      "endpoint": "hdc_tool_rental_tool_edit",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/<int:tool_id>/photo",
+      "endpoint": "hdc_tool_rental_tool_photo",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/<int:tool_id>/purchase",
+      "endpoint": "hdc_tool_rental_tool_purchase",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/<int:tool_id>/restore",
+      "endpoint": "hdc_tool_rental_tool_restore",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/<int:tool_id>/scrap",
+      "endpoint": "hdc_tool_rental_tool_scrap",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/<int:tool_id>/serials/create",
+      "endpoint": "hdc_tool_rental_serials_create",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/purchase",
+      "endpoint": "hdc_tool_rental_purchase_create",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/inventory/scrap",
+      "endpoint": "hdc_tool_rental_scrap_create",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/new",
+      "endpoint": "hdc_tool_rental_new",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/payment/<int:payment_id>/receipt",
+      "endpoint": "hdc_tool_rental_payment_receipt",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/payment/<int:payment_id>/void",
+      "endpoint": "hdc_tool_rental_payment_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/reports",
+      "endpoint": "hdc_tool_rental_reports",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/serial/<int:serial_id>/photo",
+      "endpoint": "hdc_tool_rental_serial_photo",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/serials",
+      "endpoint": "hdc_tool_rental_serials",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/serials/rebuild",
+      "endpoint": "hdc_tool_rental_serials_rebuild",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/tool/<int:tool_id>",
+      "endpoint": "hdc_tool_rental_tool_position",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/tracking",
+      "endpoint": "hdc_tool_rental_tracking",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/transaction",
+      "endpoint": "hdc_tool_txn",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/transaction/damage-loss",
+      "endpoint": "hdc_tool_txn_damage_loss",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/transaction/maintenance",
+      "endpoint": "hdc_tool_txn_maintenance",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/transaction/maintenance-return",
+      "endpoint": "hdc_tool_txn_maintenance_return",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/tool-rental/transaction/return",
+      "endpoint": "hdc_tool_txn_return",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/trades",
+      "endpoint": "hdc_trades",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/users",
+      "endpoint": "hdc_users",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/users/<int:user_id>/password",
+      "endpoint": "hdc_user_password_reveal",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/users/access-data",
+      "endpoint": "hdc_user_access_data",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/workers",
+      "endpoint": "hdc_workers",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/advance",
+      "endpoint": "hdc_worker_advance",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/edit",
+      "endpoint": "hdc_edit_worker",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/ledger",
+      "endpoint": "hdc_worker_ledger",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/ledger/<int:lid>/edit",
+      "endpoint": "hdc_worker_ledger_edit",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/ledger/<int:lid>/restore",
+      "endpoint": "hdc_worker_ledger_restore",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/ledger/<int:lid>/void",
+      "endpoint": "hdc_worker_ledger_void",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/payment",
+      "endpoint": "hdc_worker_payment",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/payment/<int:lid>/receipt",
+      "endpoint": "hdc_worker_payment_receipt",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/rate",
+      "endpoint": "hdc_worker_rate",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/statement",
+      "endpoint": "hdc_worker_statement",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/hdc/workers/<int:wid>/toggle",
+      "endpoint": "hdc_toggle_worker",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/hdc_static/<path:filename>",
+      "endpoint": "static",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/project-estimation",
+      "endpoint": "hdc_project_estimation",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "url": "/project-estimation/convert/<est_id>",
+      "endpoint": "hdc_project_estimation_convert",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "url": "/project-estimation/save",
+      "endpoint": "hdc_project_estimation_save",
+      "methods": [
+        "POST"
+      ]
+    }
+  ],
+  "models": [
+    {
+      "model": "Account",
+      "table": "hdc_account"
+    },
+    {
+      "model": "AccountIntentRule",
+      "table": "hdc_account_intent_rule"
+    },
+    {
+      "model": "AccountReconciliation",
+      "table": "hdc_account_reconciliation"
+    },
+    {
+      "model": "AccountTransaction",
+      "table": "hdc_account_txn"
+    },
+    {
+      "model": "ActivityLog",
+      "table": "hdc_activity_log"
+    },
+    {
+      "model": "Alert",
+      "table": "hdc_alert"
+    },
+    {
+      "model": "AllowanceCategory",
+      "table": "hdc_allowance_category"
+    },
+    {
+      "model": "Attendance",
+      "table": "hdc_attendance"
+    },
+    {
+      "model": "AttendanceDay",
+      "table": "hdc_attendance_day"
+    },
+    {
+      "model": "AttendanceMark",
+      "table": "hdc_attendance_mark"
+    },
+    {
+      "model": "CashDayAccountPosition",
+      "table": "hdc_cash_day_position"
+    },
+    {
+      "model": "CashDayLock",
+      "table": "hdc_cash_day_lock"
+    },
+    {
+      "model": "CashFlowCategory",
+      "table": "hdc_cash_flow_category"
+    },
+    {
+      "model": "CashFlowEntry",
+      "table": "hdc_cash_flow_entry"
+    },
+    {
+      "model": "CashFlowEntryAudit",
+      "table": "hdc_cash_flow_entry_audit"
+    },
+    {
+      "model": "CashFlowEntryItem",
+      "table": "hdc_cash_flow_entry_item"
+    },
+    {
+      "model": "CashFlowParty",
+      "table": "hdc_cash_flow_party"
+    },
+    {
+      "model": "CashFlowSubcategory",
+      "table": "hdc_cash_flow_subcategory"
+    },
+    {
+      "model": "CustomFormula",
+      "table": "hdc_custom_formula"
+    },
+    {
+      "model": "Delivery",
+      "table": "hdc_delivery"
+    },
+    {
+      "model": "Estimation",
+      "table": "hdc_estimation"
+    },
+    {
+      "model": "EstimationStage",
+      "table": "hdc_estimation_stage"
+    },
+    {
+      "model": "Expense",
+      "table": "hdc_expense"
+    },
+    {
+      "model": "ExpenseCategory",
+      "table": "hdc_expense_category"
+    },
+    {
+      "model": "HDCUser",
+      "table": "hdc_user"
+    },
+    {
+      "model": "LabourLedger",
+      "table": "hdc_labour_ledger"
+    },
+    {
+      "model": "LabourRateHistory",
+      "table": "hdc_labour_rate_history"
+    },
+    {
+      "model": "Loan",
+      "table": "hdc_loan"
+    },
+    {
+      "model": "LoanMovement",
+      "table": "hdc_loan_movement"
+    },
+    {
+      "model": "Material",
+      "table": "hdc_material"
+    },
+    {
+      "model": "MaterialCategory",
+      "table": "hdc_material_category"
+    },
+    {
+      "model": "MaterialUsage",
+      "table": "hdc_material_usage"
+    },
+    {
+      "model": "MaterialV2",
+      "table": "hdc_material_v2"
+    },
+    {
+      "model": "OfficeExpense",
+      "table": "hdc_office_expense"
+    },
+    {
+      "model": "OfficeExpenseCategory",
+      "table": "hdc_office_expense_category"
+    },
+    {
+      "model": "OfficeStaff",
+      "table": "hdc_office_staff"
+    },
+    {
+      "model": "OfficeStaffAttendance",
+      "table": "hdc_office_staff_attendance"
+    },
+    {
+      "model": "OfficeStaffLedger",
+      "table": "hdc_office_staff_ledger"
+    },
+    {
+      "model": "OwnerPayment",
+      "table": "hdc_owner_payment"
+    },
+    {
+      "model": "PartyCategory",
+      "table": "hdc_party_category"
+    },
+    {
+      "model": "PayrollItem",
+      "table": "hdc_payroll_item"
+    },
+    {
+      "model": "PayrollRun",
+      "table": "hdc_payroll_run"
+    },
+    {
+      "model": "PersonalExpense",
+      "table": "hdc_personal_expense"
+    },
+    {
+      "model": "PersonalExpenseCategory",
+      "table": "hdc_personal_expense_category"
+    },
+    {
+      "model": "Project",
+      "table": "hdc_project"
+    },
+    {
+      "model": "Purchase",
+      "table": "hdc_purchase"
+    },
+    {
+      "model": "PurchaseV2",
+      "table": "hdc_purchase_v2"
+    },
+    {
+      "model": "SharedExpense",
+      "table": "hdc_shared_expense"
+    },
+    {
+      "model": "SharedExpenseShare",
+      "table": "hdc_shared_share"
+    },
+    {
+      "model": "SharedParty",
+      "table": "hdc_shared_party"
+    },
+    {
+      "model": "SharedSettlement",
+      "table": "hdc_shared_settlement"
+    },
+    {
+      "model": "StaffAllowance",
+      "table": "hdc_staff_allowance"
+    },
+    {
+      "model": "Stage",
+      "table": "hdc_stage"
+    },
+    {
+      "model": "StageDefinition",
+      "table": "hdc_stage_definition"
+    },
+    {
+      "model": "StageDrawing",
+      "table": "hdc_stage_drawing"
+    },
+    {
+      "model": "StageRateHistory",
+      "table": "hdc_stage_rate_history"
+    },
+    {
+      "model": "SubcontractAttendance",
+      "table": "hdc_subcontract_attendance"
+    },
+    {
+      "model": "SubcontractEvent",
+      "table": "hdc_subcontract_event"
+    },
+    {
+      "model": "SubcontractLabourAttendance",
+      "table": "hdc_subcontract_labour_attendance"
+    },
+    {
+      "model": "SubcontractLabourPayment",
+      "table": "hdc_subcontract_labour_payment"
+    },
+    {
+      "model": "SubcontractLabourWorker",
+      "table": "hdc_subcontract_labour_worker"
+    },
+    {
+      "model": "SubcontractPayment",
+      "table": "hdc_subcontract_payment"
+    },
+    {
+      "model": "SubcontractTeamAttendance",
+      "table": "hdc_subcontract_team_attendance"
+    },
+    {
+      "model": "Subcontractor",
+      "table": "hdc_subcontractor"
+    },
+    {
+      "model": "Supplier",
+      "table": "hdc_supplier"
+    },
+    {
+      "model": "SupplierCategory",
+      "table": "hdc_supplier_category"
+    },
+    {
+      "model": "SupplierLedger",
+      "table": "hdc_supplier_ledger"
+    },
+    {
+      "model": "SupplierSite",
+      "table": "hdc_supplier_site"
+    },
+    {
+      "model": "TimeEntry",
+      "table": "hdc_time_entry"
+    },
+    {
+      "model": "Tool",
+      "table": "hdc_tool"
+    },
+    {
+      "model": "ToolAudit",
+      "table": "hdc_tool_audit"
+    },
+    {
+      "model": "ToolAuditLine",
+      "table": "hdc_tool_audit_line"
+    },
+    {
+      "model": "ToolCategory",
+      "table": "hdc_tool_category"
+    },
+    {
+      "model": "ToolMovementLog",
+      "table": "hdc_tool_movement_log"
+    },
+    {
+      "model": "ToolPurchase",
+      "table": "hdc_tool_purchase"
+    },
+    {
+      "model": "ToolRental",
+      "table": "hdc_tool_rental"
+    },
+    {
+      "model": "ToolRentalAccountTxn",
+      "table": "hdc_tool_rental_account_txn"
+    },
+    {
+      "model": "ToolRentalDiscount",
+      "table": "hdc_tool_rental_discount"
+    },
+    {
+      "model": "ToolRentalItem",
+      "table": "hdc_tool_rental_item"
+    },
+    {
+      "model": "ToolRentalPayment",
+      "table": "hdc_tool_rental_payment"
+    },
+    {
+      "model": "ToolRentalReturn",
+      "table": "hdc_tool_rental_return"
+    },
+    {
+      "model": "ToolRentalReturnItem",
+      "table": "hdc_tool_rental_return_item"
+    },
+    {
+      "model": "ToolRentalTransfer",
+      "table": "hdc_tool_rental_transfer"
+    },
+    {
+      "model": "ToolRentalTransferItem",
+      "table": "hdc_tool_rental_transfer_item"
+    },
+    {
+      "model": "ToolScrap",
+      "table": "hdc_tool_scrap"
+    },
+    {
+      "model": "ToolSerial",
+      "table": "hdc_tool_serial"
+    },
+    {
+      "model": "ToolSerialMovement",
+      "table": "hdc_tool_serial_movement"
+    },
+    {
+      "model": "UsageLogV2",
+      "table": "hdc_usage_log_v2"
+    },
+    {
+      "model": "UserActivity",
+      "table": "hdc_user_activity"
+    },
+    {
+      "model": "Worker",
+      "table": "hdc_worker"
+    },
+    {
+      "model": "WorkerRate",
+      "table": "hdc_worker_rate"
+    },
+    {
+      "model": "WorkerTrade",
+      "table": "hdc_worker_trade"
+    }
+  ],
+  "templates": [
+    "accounts/_new_transaction_form.html",
+    "accounts/_new_transaction_modals.html",
+    "accounts/account_edit.html",
+    "accounts/account_ledger.html",
+    "accounts/accounts.html",
+    "accounts/accounts_entries.html",
+    "accounts/accounts_hub.html",
+    "accounts/accounts_kpi_detail.html",
+    "accounts/accounts_manage.html",
+    "accounts/accounts_reconciliation.html",
+    "accounts/accounts_transaction_edit.html",
+    "accounts/cashflow.html",
+    "accounts/cashflow_reconciliation.html",
+    "accounts/cashflow_register.html",
+    "accounts/cashflow_report.html",
+    "accounts/money_center.html",
+    "accounts/new_transaction.html",
+    "accounts/personal_expense_categories.html",
+    "accounts/personal_expense_void.html",
+    "accounts/personal_expenses.html",
+    "accounts/personal_management.html",
+    "accounts/transaction_receipt.html",
+    "auth/access_home.html",
+    "auth/login.html",
+    "dashboard/dashboard.html",
+    "dashboard/kpi_detail.html",
+    "dashboard/workflow_guide.html",
+    "estimation/estimation.html",
+    "estimation/formulas.html",
+    "estimation/project_estimation.html",
+    "expenses/alerts.html",
+    "expenses/expense_categories.html",
+    "expenses/expense_edit.html",
+    "expenses/expenses.html",
+    "materials/material_usage.html",
+    "materials/materials.html",
+    "materials/purchases.html",
+    "office/allowance_categories.html",
+    "office/allowance_category_edit.html",
+    "office/office_expense_edit.html",
+    "office/office_expenses.html",
+    "office/office_management.html",
+    "office/office_staff_allowance_edit.html",
+    "office/office_staff_allowances.html",
+    "office/office_staff_attendance.html",
+    "office/office_staff_home.html",
+    "office/office_staff_ledger.html",
+    "office/office_staff_ledger_entry_edit.html",
+    "office/office_staff_ledger_list.html",
+    "office/office_staff_payment.html",
+    "parties/_party_form_fields.html",
+    "parties/parties_directory.html",
+    "parties/party_ledger.html",
+    "payroll/payroll.html",
+    "payroll/payroll_generate.html",
+    "payroll/payroll_history.html",
+    "payroll/payroll_salary_cards.html",
+    "payroll/payroll_salary_cards_print.html",
+    "projects/_stage_subcontractor_picker.html",
+    "projects/add_project.html",
+    "projects/edit_project.html",
+    "projects/project_detail.html",
+    "projects/project_report_print.html",
+    "projects/projects.html",
+    "projects/stage_form.html",
+    "projects/stage_ledger.html",
+    "projects/stage_library.html",
+    "projects/stage_overview.html",
+    "purchase/purchase_v2.html",
+    "purchase/purchase_v2_categories.html",
+    "purchase/purchase_v2_delivered.html",
+    "purchase/purchase_v2_item_detail.html",
+    "purchase/purchase_v2_items.html",
+    "purchase/purchase_v2_materials.html",
+    "purchase/purchase_v2_purchases.html",
+    "purchase/purchase_v2_stock.html",
+    "purchase/purchase_v2_supplier_detail.html",
+    "purchase/purchase_v2_suppliers.html",
+    "purchase/purchase_v2_suppliers_by_site.html",
+    "purchase/purchase_v2_usage.html",
+    "reports/reports.html",
+    "reports/reports_glance.html",
+    "settings/settings.html",
+    "shared/_combo_field.html",
+    "shared/_page_head.html",
+    "shared/_pagination.html",
+    "shared/_result_dialog.html",
+    "shared/_section_nav.html",
+    "shared/base.html",
+    "shared/forbidden.html",
+    "shared_expenses/_nav.html",
+    "shared_expenses/expense_detail.html",
+    "shared_expenses/expense_form.html",
+    "shared_expenses/expenses.html",
+    "shared_expenses/ledger.html",
+    "shared_expenses/parties.html",
+    "shared_expenses/report.html",
+    "shared_expenses/settlements.html",
+    "subcontractors/subcontractor_attendance.html",
+    "subcontractors/subcontractor_ledger.html",
+    "subcontractors/subcontractor_payment.html",
+    "subcontractors/subcontractor_worker_ledger.html",
+    "subcontractors/subcontractors.html",
+    "timekeeping/attendance.html",
+    "timekeeping/timekeeping.html",
+    "timekeeping/timekeeping_edit.html",
+    "timekeeping/timekeeping_status.html",
+    "tool_rental/_audit_line.html",
+    "tool_rental/_scope_note.html",
+    "tool_rental/_stock_forms.html",
+    "tool_rental/_tool_photo.html",
+    "tool_rental/_tool_photo_dialogs.html",
+    "tool_rental/_tools_nav.html",
+    "tool_rental/tool_audit.html",
+    "tool_rental/tool_audit_sheet.html",
+    "tool_rental/tool_dashboard.html",
+    "tool_rental/tool_glance.html",
+    "tool_rental/tool_inventory.html",
+    "tool_rental/tool_new_rental.html",
+    "tool_rental/tool_position.html",
+    "tool_rental/tool_rental.html",
+    "tool_rental/tool_rental_detail.html",
+    "tool_rental/tool_reports.html",
+    "tool_rental/tool_serial_tracking.html",
+    "tool_rental/tool_serials_create.html",
+    "tool_rental/tool_tracking.html",
+    "tool_rental/tool_txn.html",
+    "users/_permission_editor.html",
+    "users/_record_access_editor.html",
+    "users/event_recorder.html",
+    "users/users.html",
+    "workers/labour_card.html",
+    "workers/trades.html",
+    "workers/worker_advance.html",
+    "workers/worker_ledger.html",
+    "workers/worker_ledger_entry_edit.html",
+    "workers/worker_payment.html",
+    "workers/worker_rate.html",
+    "workers/worker_statement.html",
+    "workers/workers.html"
+  ],
+  "assets": [
+    "css/accounts.css",
+    "css/accounts_entries.css",
+    "css/accounts_workspace.css",
+    "css/cashflow_register.css",
+    "css/hdc.css",
+    "css/money_center.css",
+    "css/new_transaction.css",
+    "css/responsive.css",
+    "css/shared_expenses.css",
+    "css/user_access.css",
+    "img/company_logo.svg",
+    "js/core/audit.js",
+    "js/core/collapse_groups.js",
+    "js/core/combo.js",
+    "js/core/dialog.js",
+    "js/core/forms.js",
+    "js/core/layout.js",
+    "js/core/quick_jump.js",
+    "js/core/responsive_tables.js",
+    "js/core/row_rename.js",
+    "js/core/sidebar_groups.js",
+    "js/core/theme.js",
+    "js/pages/accounts_entries.js",
+    "js/pages/accounts_workspace.js",
+    "js/pages/new_transaction.js",
+    "js/pages/project_estimation.js",
+    "js/pages/purchase_delivery.js",
+    "js/pages/shared_expenses.js",
+    "js/pages/tool_audit.js",
+    "js/pages/tool_photos.js",
+    "js/pages/tool_txn.js",
+    "js/pages/user_access.js",
+    "vendor/README.md",
+    "vendor/bootstrap/LICENSE",
+    "vendor/bootstrap/bootstrap.bundle.min.js",
+    "vendor/bootstrap/bootstrap.min.css",
+    "vendor/chartjs/LICENSE",
+    "vendor/chartjs/chart.umd.js",
+    "vendor/fontawesome/LICENSE",
+    "vendor/fontawesome/css/all.min.css",
+    "vendor/fontawesome/webfonts/fa-brands-400.ttf",
+    "vendor/fontawesome/webfonts/fa-brands-400.woff2",
+    "vendor/fontawesome/webfonts/fa-regular-400.ttf",
+    "vendor/fontawesome/webfonts/fa-regular-400.woff2",
+    "vendor/fontawesome/webfonts/fa-solid-900.ttf",
+    "vendor/fontawesome/webfonts/fa-solid-900.woff2",
+    "vendor/fontawesome/webfonts/fa-v4compatibility.ttf",
+    "vendor/fontawesome/webfonts/fa-v4compatibility.woff2",
+    "vendor/jakarta/LICENSE",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-200-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-200-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-300-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-300-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-400-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-400-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-500-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-500-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-600-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-600-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-700-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-700-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-800-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-800-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-200-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-200-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-300-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-300-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-400-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-400-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-500-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-500-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-600-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-600-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-700-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-700-normal.woff2",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-800-normal.woff",
+    "vendor/jakarta/files/plus-jakarta-sans-latin-ext-800-normal.woff2",
+    "vendor/jakarta/font.css"
+  ]
+}

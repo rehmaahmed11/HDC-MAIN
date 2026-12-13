@@ -1,0 +1,453 @@
+{% extends "shared/base.html" %}
+{% block title %}All Entries Ledger{% endblock %}
+{% block page_heading %}All Entries Ledger{% endblock %}
+
+{% block content %}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('accounts', 'entries') }}
+{% from "shared/_combo_field.html" import combo_field %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="small text-muted">Every entry, with filters, search and receipts. Void, restore or correct one from here.</div>
+    <a href="{{ url_for('hdc_accounts', show_auto_person=(1 if show_auto_person else 0), date_from=filter_date_from, date_to=filter_date_to) }}" class="btn btn-outline-secondary">Back To Accounts</a>
+</div>
+
+<div class="card hdc-card">
+    <div class="card-header hdc-card-header"><i class="fas fa-filter me-2"></i>All Entries</div>
+    {% if latest_print_txn %}
+    <div class="card-body border-bottom" style="background: var(--card-header-bg);">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <div class="fw-semibold">Latest saved entry is ready for printing</div>
+                <div class="small text-muted">
+                    #{{ latest_print_txn.id }} | {{ latest_print_txn.date.strftime('%Y-%m-%d') if latest_print_txn.date else '' }} |
+                    {{ (latest_print_txn.type or '')|replace('_', ' ')|title }} |
+                    {{ "{:,.2f}".format(latest_print_txn.amount or 0) }} PKR
+                </div>
+            </div>
+            <a href="{{ url_for('hdc_account_transaction_receipt', txn_id=latest_print_txn.id) }}" target="_blank" rel="noopener" class="btn btn-outline-primary">
+                <i class="fas fa-print me-1"></i>Print Latest Receipt
+            </a>
+        </div>
+    </div>
+    {% endif %}
+    <div class="card-body border-bottom">
+        <form method="GET" class="row g-2">
+            {% if show_auto_person %}<input type="hidden" name="show_auto_person" value="1">{% endif %}
+            <input type="hidden" name="per_page" value="{{ pg_per_page }}">
+
+            {# ── ROW 1: WHO / WHERE — Account, Class, Project, Stage ── #}
+            <div class="col-12"><div class="small fw-semibold text-muted text-uppercase mt-1" style="letter-spacing:.04em;">Scope</div></div>
+            <div class="col-md-3">
+                <label class="form-label">Account</label>
+                <select name="account_id" class="form-select">
+                    <option value="">All</option>
+                    {% for a in form_accounts %}
+                    <option value="{{ a.id }}" {% if filter_account_id == a.id %}selected{% endif %}>{{ a.name }}{% if a.status != 'active' %} (Inactive){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Account Class</label>
+                <select name="account_group" class="form-select">
+                    <option value="">All</option>
+                    <option value="company" {% if filter_account_group == 'company' %}selected{% endif %}>Company Accounts</option>
+                    <option value="project_in_flow" {% if filter_account_group == 'project_in_flow' %}selected{% endif %}>Project-in-Flow Accounts</option>
+                    <option value="credit_debit" {% if filter_account_group == 'credit_debit' %}selected{% endif %}>Credit/Debit Accounts</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Project</label>
+                <select name="project_id" class="form-select">
+                    <option value="">All</option>
+                    {% for p in projects %}
+                    <option value="{{ p.id }}" {% if filter_project_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Stage</label>
+                <select name="stage_id" class="form-select">
+                    <option value="">All</option>
+                    {% for s in stages %}
+                    <option value="{{ s.id }}" {% if filter_stage_id == s.id %}selected{% endif %}>{{ s.project.name if s.project else 'Project' }} / {{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            {# ── ROW 2: WHO PAID/RECEIVED — Worker, Party Name (free text) ── #}
+            <div class="col-12"><div class="small fw-semibold text-muted text-uppercase mt-2" style="letter-spacing:.04em;">Party / Worker</div></div>
+            <div class="col-md-4">
+                <label class="form-label">Worker</label>
+                <input type="text" id="entriesWorkerInput" class="form-control" placeholder="Type to search worker..." autocomplete="off">
+                <select name="worker_id" id="entriesWorkerSelect" class="form-select d-none">
+                    <option value="">All Workers</option>
+                    {% for w in workers_for_filter %}
+                    <option value="{{ w.id }}" {% if filter_worker_id == w.id %}selected{% endif %}>{{ w.name }} ({{ w.worker_code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                {{ combo_field('party_name', 'entriesPartyName', party_name_options or [],
+                   label='Party Name', placeholder='Search or type a party…',
+                   value=filter_party_name or '', max_items=80,
+                   hint='Searchable list — same names as Parties.') }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Date Range</label>
+                <div class="input-group">
+                    <input type="date" name="date_from" class="form-control" value="{{ filter_date_from }}" title="From">
+                    <span class="input-group-text">to</span>
+                    <input type="date" name="date_to" class="form-control" value="{{ filter_date_to }}" title="To">
+                </div>
+            </div>
+
+            {# ── ROW 3: WHAT — Direction, Type, Category ── #}
+            <div class="col-12"><div class="small fw-semibold text-muted text-uppercase mt-2" style="letter-spacing:.04em;">Transaction</div></div>
+            <div class="col-md-3">
+                <label class="form-label">Direction</label>
+                <select name="direction" class="form-select">
+                    <option value="">All</option>
+                    <option value="receive" {% if filter_direction == 'receive' %}selected{% endif %}>Receive (In)</option>
+                    <option value="pay" {% if filter_direction == 'pay' %}selected{% endif %}>Pay (Out)</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Type</label>
+                <select name="transaction_type" class="form-select">
+                    <option value="">All</option>
+                    {% for t in txn_types %}
+                    <option value="{{ t }}" {% if filter_tx_type == t %}selected{% endif %}>{{ t|replace('_', ' ')|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Category</label>
+                <select name="category" class="form-select">
+                    <option value="">All</option>
+                    {% for c in txn_categories %}
+                    <option value="{{ c }}" {% if filter_category == c %}selected{% endif %}>{{ c|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Per Page</label>
+                <select name="per_page" class="form-select">
+                    {% for n in [25, 50, 100, 200] %}
+                    <option value="{{ n }}" {% if pg_per_page == n %}selected{% endif %}>{{ n }} / page</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            {# ── ROW 4: REFERENCE LOOKUP — direct entry navigation ── #}
+            <div class="col-12"><div class="small fw-semibold text-muted text-uppercase mt-2" style="letter-spacing:.04em;">Reference</div></div>
+            <div class="col-md-4">
+                <label class="form-label">Reference ID <small class="text-muted">(jump to a specific entry)</small></label>
+                <input type="text" name="reference_id" class="form-control" value="{{ filter_reference_id }}" placeholder="e.g. RCPT-… / wp_paym#42">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Group ID <small class="text-muted">(linked entries)</small></label>
+                <input type="text" name="group_id" class="form-control" value="{{ filter_group_id }}" placeholder="e.g. wgrp_…">
+            </div>
+            <div class="col-md-4 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary"><i class="fas fa-magnifying-glass me-1"></i>Apply Filters</button>
+                <a href="{{ url_for('hdc_accounts_entries', show_auto_person=(1 if show_auto_person else 0)) }}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="px-3 py-2 small text-muted border-bottom">
+        <strong>{{ pg_total_items }}</strong> entr{{ 'y' if pg_total_items == 1 else 'ies' }} match the current filters.
+        {% if filter_worker_id or filter_party_name or filter_reference_id or filter_group_id %}
+        <span class="badge bg-info text-dark ms-2">Filtered</span>
+        {% endif %}
+    </div>
+
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm mb-0 entries-compact">
+            <thead>
+                <tr>
+                    <th>Entry</th>
+                    <th>Direction</th>
+                    <th>From</th>
+                    <th>To / Party</th>
+                    <th>Scope</th>
+                    <th class="text-end">Amount</th>
+                    <th>Meta</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in history_rows %}
+                {% set dir = account_tx_direction_for_type(r.type) %}
+                <tr id="txn-{{ r.id }}" {{ r|hdc_row_attrs }} {% if latest_print_txn and (latest_print_txn.id == r.id) %}class="table-warning"{% elif r.is_void %}class="table-secondary"{% endif %}>
+                    <td>
+                        <div class="fw-semibold">{{ (r.type or '')|replace('_', ' ')|title }}</div>
+                        <div class="small text-muted">
+                            <span title="Transaction ID">#{{ r.id }}</span> ·
+                            {{ r.date.strftime('%Y-%m-%d') if r.date else '' }}
+                        </div>
+                    </td>
+                    <td>
+                        {% if dir == 'receive' %}
+                        <span class="badge bg-success">In</span>
+                        {% elif dir == 'pay' %}
+                        <span class="badge bg-danger">Out</span>
+                        {% elif dir == 'transfer' %}
+                        <span class="badge bg-secondary">Xfer</span>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                    <td class="text-truncate-cell" title="{{ r.from_account.name if r.from_account else '-' }}">{{ r.from_account.name if r.from_account else '-' }}</td>
+                    <td>
+                        {% if r.to_account %}
+                            <span class="text-truncate-cell d-inline-block" title="{{ r.to_account.name }}">{{ r.to_account.name }}</span>
+                            {% if r.party_name %}<span class="text-muted"> (<a href="{{ url_for('hdc_parties', q=r.party_name) }}">{{ r.party_name }}</a>)</span>{% endif %}
+                        {% else %}
+                            <span class="text-truncate-cell d-inline-block" title="{{ r.party_name or '-' }}">{% if r.party_name %}<a href="{{ url_for('hdc_parties', q=r.party_name) }}">{{ r.party_name }}</a>{% else %}-{% endif %}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="text-truncate-cell" title="{{ r.project.name if r.project else '-' }}">{{ r.project.name if r.project else '-' }}</div>
+                        <div class="small text-muted text-truncate-cell" title="{{ r.stage.name if r.stage else '-' }}">{{ r.stage.name if r.stage else '-' }}</div>
+                    </td>
+                    <td class="text-end">{{ "{:,.2f}".format(r.amount or 0) }}</td>
+                    <td>
+                        <div class="small">{{ (r.category or '')|title }}</div>
+                        <div class="small text-muted text-truncate-cell" title="Ref: {{ r.reference_id or '-' }}">Ref: {{ r.reference_id or '-' }}</div>
+                        <div class="small text-muted text-truncate-cell" title="Grp: {{ r.group_id or '-' }}">Grp: {{ r.group_id or '-' }}</div>
+                        {% if r.is_void %}
+                        <div class="small text-danger text-truncate-cell" title="Voided: {{ r.void_reason or 'Voided from Accounts' }} — by {{ r.voided_by or 'system' }} on {{ r.voided_at.strftime('%Y-%m-%d %H:%M') if r.voided_at else '-' }}">
+                            <i class="fas fa-ban me-1"></i>Voided: {{ r.void_reason or 'Voided from Accounts' }} · {{ r.voided_by or 'system' }} · {{ r.voided_at.strftime('%Y-%m-%d %H:%M') if r.voided_at else '-' }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td class="action-cell">
+                        {% set src = (r.source_type or '') %}
+                        {% if src %}
+                        <span class="badge bg-secondary me-1 badge-mini" title="{{ src }}">Synced</span>
+                        {% else %}
+                        <span class="badge bg-light text-dark border me-1 badge-mini">Manual</span>
+                        {% endif %}
+                        <a href="{{ url_for('hdc_account_transaction_receipt', txn_id=r.id) }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-mini">Receipt</a>
+                        <a href="{{ url_for('hdc_accounts_entries', edit_txn_id=r.id) }}" class="btn btn-outline-secondary btn-mini">Edit</a>
+                        {% if r.is_void %}
+                        <form method="POST" action="{{ url_for('hdc_accounts') }}" class="d-inline" data-hdc-dialog>
+                            <input type="hidden" name="action" value="restore_transaction">
+                            <input type="hidden" name="transaction_id" value="{{ r.id }}">
+                            <button type="submit" class="btn btn-outline-success btn-mini" data-hdc-confirm="Restore this transaction/group and sync source record state?">Restore</button>
+                        </form>
+                        {% else %}
+                        <form method="POST" action="{{ url_for('hdc_accounts') }}" class="d-inline" data-hdc-dialog>
+                            <input type="hidden" name="action" value="void_transaction">
+                            <input type="hidden" name="transaction_id" value="{{ r.id }}">
+                            <input type="text" name="void_reason" class="form-control form-control-sm d-inline-block w-auto me-1"
+                                   placeholder="Reason (required)" required style="max-width:150px;">
+                            <button type="submit" class="btn btn-outline-danger btn-mini" data-hdc-confirm="Void this transaction/group and sync source record state?">Void</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr {{ r|hdc_row_attrs }}><td colspan="8" class="text-center text-muted py-3">No transactions found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'shared/_pagination.html' with context %}
+</div>
+{% if edit_txn %}
+<div class="card hdc-card mt-3 d-none" id="txn_form_host">
+    <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+        <span>
+            <i class="fas fa-pen-to-square me-2"></i>
+            Update Transaction <span class="badge bg-warning text-dark ms-1">Edit #{{ edit_txn.id }}</span>
+        </span>
+        <a href="{{ url_for('hdc_accounts_entries') }}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-xmark me-1"></i>Cancel Edit</a>
+    </div>
+    <div class="card-body">
+        <form method="POST" id="txn_form">
+            <input type="hidden" name="action" value="update_transaction">
+            <input type="hidden" name="transaction_id" value="{{ edit_txn.id }}">
+            <div class="row g-2">
+                <div class="col-12">
+                    <label class="form-label">Date</label>
+                    <input type="date" name="date" class="form-control" value="{{ edit_txn.date.isoformat() if edit_txn else today }}" required>
+                </div>
+            </div>
+            <div class="mt-2" id="txn_direction_wrap">
+                <label class="form-label">Transaction Direction</label>
+                <select id="txn_direction" class="form-select" required>
+                    <option value="">Select</option>
+                    <option value="receive">Receive Money</option>
+                    <option value="pay">Pay Money</option>
+                </select>
+            </div>
+            <div class="mt-2">
+                <label class="form-label">Transaction Type</label>
+                <select name="type" id="txn_type" class="form-select" required>
+                    <option value="">Select</option>
+                    {% for t in txn_form_options %}
+                    <option value="{{ t.value }}" data-direction="{{ t.direction }}" {% if edit_txn and edit_txn.type == t.value %}selected{% endif %}>{{ t.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="mt-2 d-none" id="office_target_wrap">
+                <label class="form-label">Office Target</label>
+                <select name="office_target" id="office_target" class="form-select">
+                    <option value="staff">Office Staff</option>
+                    <option value="expense">Office Expense</option>
+                </select>
+            </div>
+            <div class="mt-2 d-none" id="receive_source_wrap">
+                <label class="form-label">Counterparty Group</label>
+                <select id="receive_source_kind" class="form-select">
+                    <option value="">Select</option>
+                    <option value="company">Company</option>
+                    <option value="project_in_flow">Project-in-Flow</option>
+                    <option value="credit_debit">Credit/Debit</option>
+                </select>
+            </div>
+            <div class="mt-2" id="from_wrap">
+                <label class="form-label" id="from_account_label">From Account</label>
+                <select name="from_account_id" id="from_account" class="form-select" required>
+                    <option value="">Select</option>
+                    {% for a in accounts %}
+                    <option value="{{ a.id }}" data-group="{{ a.account_group }}" data-type="{{ a.type }}" data-bank="{{ a.bank_name }}" data-acno="{{ a.account_number }}" data-iban="{{ a.iban }}" data-label="{{ a.name }} ({{ a.type|title }})" data-balance="{{ a.current_balance }}" {% if edit_txn and edit_txn.from_account_id == a.id %}selected{% endif %}>{{ a.name }} ({{ a.type|title }}) | Bal: {{ "{:,.2f}".format(a.current_balance or 0) }}</option>
+                    {% endfor %}
+                </select>
+                <div id="from_account_balance_hint" class="small mt-1 d-none"></div>
+            </div>
+            <div class="mt-2" id="to_wrap">
+                <label class="form-label" id="to_account_label">To Account (optional for off-ledger party)</label>
+                <select name="to_account_id" id="to_account" class="form-select">
+                    <option value="">Off-ledger Party</option>
+                    {% for a in accounts %}
+                    <option value="{{ a.id }}" data-group="{{ a.account_group }}" data-type="{{ a.type }}" data-bank="{{ a.bank_name }}" data-acno="{{ a.account_number }}" data-iban="{{ a.iban }}" data-label="{{ a.name }} ({{ a.type|title }})" data-balance="{{ a.current_balance }}" {% if edit_txn and edit_txn.to_account_id == a.id %}selected{% endif %}>{{ a.name }} ({{ a.type|title }}) | Bal: {{ "{:,.2f}".format(a.current_balance or 0) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="mt-2" id="project_wrap">
+                <label class="form-label">Project</label>
+                <select name="project_id" id="project_id" class="form-select">
+                    <option value="">None</option>
+                    {% for p in projects %}
+                    <option value="{{ p.id }}" {% if edit_txn and edit_txn.project_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="mt-2 d-none" id="stage_wrap">
+                <label class="form-label">Stage</label>
+                <select name="stage_id" id="stage_id" class="form-select">
+                    <option value="">Select stage</option>
+                    {% for s in stages %}
+                    <option value="{{ s.id }}" {% if edit_txn and edit_txn.stage_id == s.id %}selected{% endif %}>{{ s.project.name if s.project else 'Project' }} / {{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="mt-2" id="related_wrap">
+                <label class="form-label">Related Entity</label>
+                <input type="hidden" name="related_entity_type" id="related_entity_type">
+                <select name="related_entity_id" id="related_entity_id" class="form-select">
+                    <option value="">Select entity</option>
+                </select>
+                <div id="related_help" class="small text-muted mt-1 d-none"></div>
+                <div id="pending_info" class="small mt-2 p-2 rounded d-none" style="background: var(--card-header-bg); border: 1px solid var(--card-border);"></div>
+            </div>
+            <div class="mt-2">
+                <label class="form-label">Amount</label>
+                <input type="number" step="0.01" min="0.01" name="amount" class="form-control" value="{{ edit_txn.amount if edit_txn else '' }}" onwheel="event.preventDefault(); this.blur();" required>
+            </div>
+            <div class="mt-2 d-none" id="excess_split_wrap">
+                <label class="form-label mb-1">Excess Split (Tip / Advance)</label>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <input type="number" step="0.01" min="0" name="excess_tip_amount" id="excess_tip_amount" class="form-control" value="0" placeholder="Tip">
+                    </div>
+                    <div class="col-6">
+                        <input type="number" step="0.01" min="0" name="excess_advance_amount" id="excess_advance_amount" class="form-control" value="0" placeholder="Advance">
+                    </div>
+                </div>
+                <div class="small text-muted mt-1">If Tip is 0, all excess is posted as Advance automatically.</div>
+                <div class="small mt-1 text-info" id="excess_split_info"></div>
+            </div>
+            <div class="mt-2 d-none" id="settle_shortfall_wrap">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="settle_shortfall" id="settle_shortfall">
+                    <label class="form-check-label" for="settle_shortfall">
+                        Settle shortfall to zero (posts remaining payable as settlement adjustment)
+                    </label>
+                </div>
+            </div>
+            <div class="mt-2 d-none" id="expense_category_wrap">
+                <label class="form-label">Expense Category</label>
+                <select name="expense_category_id" id="expense_category_id" class="form-select">
+                    <option value="">Select expense category</option>
+                    {% for c in expense_categories %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="mt-2 d-none" id="office_expense_category_wrap">
+                <label class="form-label d-flex align-items-center justify-content-between">
+                    <span>Office Expense Category</span>
+                    <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" id="officeExpCatAddBtn" title="Add new category permanently" style="font-size:12px;">
+                        <i class="fas fa-plus"></i> New
+                    </button>
+                </label>
+                <div class="d-flex gap-1">
+                    <input type="text" name="office_expense_category" id="office_expense_category" class="form-control" placeholder="Search or type category..." autocomplete="off" list="officeExpCatList">
+                    <datalist id="officeExpCatList"></datalist>
+                </div>
+                <div id="officeExpCatMatches" class="position-relative" style="z-index:999;"></div>
+            </div>
+            <div class="mt-2" id="party_name_wrap">
+                <label class="form-label">Off-ledger Party / Purpose</label>
+                <input type="text" name="party_name" class="form-control" value="{{ edit_txn.party_name or '' }}" placeholder="Use when no To Account is selected (e.g., Self, Food, Petrol, Donation)">
+            </div>
+            <div class="mt-2" id="reference_wrap">
+                <label class="form-label">Reference ID</label>
+                <input type="text" name="reference_id" class="form-control" value="{{ edit_txn.reference_id or '' }}" placeholder="Source reference">
+            </div>
+            <div id="bank_info" class="small text-muted mt-2 d-none"></div>
+            <div class="mt-2">
+                <label class="form-label">Note</label>
+                <textarea name="note" class="form-control" rows="2">{{ edit_txn.note or '' }}</textarea>
+            </div>
+            <div id="txn_reset_notice" class="small text-muted mt-2 d-none"></div>
+            <button type="submit" class="btn btn-primary w-100 mt-3"><i class="fas fa-floppy-disk me-1"></i>Update Transaction</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+<link rel="stylesheet" href="/hdc_static/css/accounts_entries.css?v={{ hdc_asset_stamp }}">
+{% endblock %}
+{% block extra_js %}
+{# Server data for the All-Entries JS (audit 7.3): logic lives in a
+   cacheable static file, only the data is inlined. #}
+<script id="accountsEntriesConfig" type="application/json">
+{
+  "intentMatrix": {{ intent_matrix|tojson }},
+  "workerOptionRows": {{ worker_option_rows|tojson }},
+  "supplierOptionRows": {{ supplier_option_rows|tojson }},
+  "subcontractorOptionRows": {{ subcontractor_option_rows|tojson }},
+  "officeStaffOptionRows": {{ office_staff_option_rows|tojson }},
+  "projectsData": {{ projects|map(attribute='id')|list|tojson }},
+  "projectsNames": {{ projects|map(attribute='name')|list|tojson }},
+  "projectReceivableRows": {{ project_receivable_rows|tojson }},
+  "projectClientMeta": {{ project_client_meta|tojson }},
+  "personalExpenseCategoryNames": {{ personal_expense_category_names|tojson }},
+  "personalExpensePartyNames": {{ personal_expense_party_names|tojson }},
+  "editTxn": {% if edit_txn %}{
+    "type": {{ edit_txn.type|tojson }},
+    "fromAccountId": {{ edit_txn.from_account_id|tojson }},
+    "toAccountId": {{ edit_txn.to_account_id|tojson }},
+    "projectId": {{ edit_txn.project_id|tojson }},
+    "stageId": {{ edit_txn.stage_id|tojson }},
+    "relatedType": {{ edit_txn.related_entity_type|tojson }},
+    "relatedId": {{ edit_txn.related_entity_id|tojson }}
+  }{% else %}null{% endif %}
+}
+</script>
+<script src="/hdc_static/js/pages/accounts_entries.js?v={{ hdc_asset_stamp }}"></script>
+{% endblock %}

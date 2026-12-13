@@ -1,0 +1,171 @@
+{% extends "shared/base.html" %}
+{% block title %}Loans — Accounts{% endblock %}
+{% block page_heading %}Loans{% endblock %}
+
+{% import "shared/_ui.html" as ui %}
+
+{% block content %}
+{#
+  Loans — the loan book.
+
+  Everything on this page is DERIVED from hdc_loan + hdc_loan_movement on every
+  read (principal, disbursed, settled, outstanding, overdue), exactly like the
+  rest of Accounts.  Nothing here creates money: opening a loan or recording a
+  repayment posts through the Cash Flow register engine, so the ledger and this
+  page can never disagree.
+
+  This page exists because the Loans service was complete at the baseline but
+  no route reached it — the app told users to "open it in Accounts → Loans"
+  when there was no such page (PRD workstream D1).
+#}
+<div class="acc-page-header">
+    <div>
+        <h2><i class="fas fa-handshake-angle me-2"></i>Loans
+            <span class="badge bg-success ms-2" style="font-size:.7rem;">Derived, never stored</span>
+        </h2>
+        <div class="acc-subtitle">
+            Money we borrowed and money we lent. Opening a loan and every later repayment posts to
+            Accounts through the Cash Flow register, so balances here always match the ledger.
+        </div>
+    </div>
+    <div class="acc-toolbar">
+        <a href="{{ url_for('hdc_loan_new') }}" class="btn btn-mint btn-sm">
+            <i class="fas fa-plus-lg me-1"></i>Open Loan
+        </a>
+        <a href="{{ url_for('hdc_accounts_hub') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Accounts
+        </a>
+    </div>
+</div>
+
+{# KPI strip — the four numbers an owner looks at first. #}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <div class="text-muted small">Receivable (lent out)</div>
+            <div class="h4 mb-0 text-success">{{ '{:,.0f}'.format(summary.receivable) }} <small class="text-muted">PKR</small></div>
+            <div class="small text-muted">{{ summary.given_count }} open loan(s)</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <div class="text-muted small">Payable (borrowed)</div>
+            <div class="h4 mb-0 text-danger">{{ '{:,.0f}'.format(summary.payable) }} <small class="text-muted">PKR</small></div>
+            <div class="small text-muted">{{ summary.received_count }} open loan(s)</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <div class="text-muted small">Overdue</div>
+            <div class="h4 mb-0 {% if summary.overdue_count %}text-warning{% endif %}">
+                {{ '{:,.0f}'.format(summary.overdue_amount) }} <small class="text-muted">PKR</small>
+            </div>
+            <div class="small text-muted">{{ summary.overdue_count }} past due · {{ summary.due_soon_count }} due this week</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <div class="text-muted small">Net position</div>
+            <div class="h4 mb-0">{{ '{:,.0f}'.format(summary.net) }} <small class="text-muted">PKR</small></div>
+            <div class="small text-muted">{{ summary.open_count }} open · {{ summary.closed_count }} closed</div>
+        </div></div>
+    </div>
+</div>
+
+{# Filters #}
+<form method="get" action="{{ url_for('hdc_loans') }}" class="card hdc-card mb-3">
+    <div class="card-body d-flex flex-wrap gap-2 align-items-end">
+        <div class="flex-grow-1" style="min-width:220px;">
+            <label class="form-label small text-muted" for="loanSearch">Search</label>
+            <input type="text" class="form-control form-control-sm" id="loanSearch"
+                   name="q" value="{{ flt.search }}" placeholder="Party, code, purpose…">
+        </div>
+        <div>
+            <label class="form-label small text-muted" for="loanDirection">Direction</label>
+            <select class="form-select form-select-sm" id="loanDirection" name="direction">
+                <option value="">Both</option>
+                <option value="received" {% if flt.direction == 'received' %}selected{% endif %}>Taken (we owe)</option>
+                <option value="given" {% if flt.direction == 'given' %}selected{% endif %}>Given (owed to us)</option>
+            </select>
+        </div>
+        <div>
+            <label class="form-label small text-muted" for="loanStatus">Status</label>
+            <select class="form-select form-select-sm" id="loanStatus" name="status">
+                <option value="open" {% if flt.status == 'open' %}selected{% endif %}>Open</option>
+                <option value="closed" {% if flt.status == 'closed' %}selected{% endif %}>Closed</option>
+                <option value="void" {% if flt.status == 'void' %}selected{% endif %}>Void</option>
+                <option value="all" {% if flt.status == 'all' %}selected{% endif %}>All</option>
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i>Apply</button>
+            <a href="{{ url_for('hdc_loans') }}" class="btn btn-outline-secondary btn-sm">Clear</a>
+        </div>
+    </div>
+</form>
+
+{# The book #}
+<div class="card hdc-card">
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Loan</th>
+                    <th>Party</th>
+                    <th>Direction</th>
+                    <th class="text-end">Principal</th>
+                    <th class="text-end">Settled</th>
+                    <th class="text-end">Outstanding</th>
+                    <th>Started</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for loan in loans %}
+                <tr>
+                    <td><a href="{{ url_for('hdc_loan_detail', loan_id=loan.id) }}">{{ loan.code }}</a></td>
+                    <td>
+                        {{ loan.party_name }}
+                        {% if loan.party_type %}<span class="badge bg-light text-muted ms-1">{{ loan.party_type }}</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if loan.direction == 'received' %}
+                            <span class="badge bg-danger-subtle text-danger">Taken</span>
+                        {% else %}
+                            <span class="badge bg-success-subtle text-success">Given</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">{{ '{:,.0f}'.format(loan.principal) }}</td>
+                    <td class="text-end">{{ '{:,.0f}'.format(loan.settled) }}
+                        <span class="text-muted small">({{ loan.settled_percent|round(0) }}%)</span></td>
+                    <td class="text-end fw-bold">{{ '{:,.0f}'.format(loan.outstanding) }}</td>
+                    <td class="small">{{ loan.start_date or '—' }}</td>
+                    <td class="small">
+                        {% if loan.due_date %}
+                            {{ loan.due_date }}
+                            {% if loan.overdue %}<span class="badge bg-warning text-dark ms-1">overdue</span>{% endif %}
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>{{ ui.status_badge(loan.status, loan.status|capitalize) }}</td>
+                </tr>
+            {% else %}
+                {{ ui.empty_state(
+                    'No loans in this view',
+                    'Open one to start tracking what we borrowed or lent.',
+                    action_url=url_for('hdc_loan_new'),
+                    action_label='Open Loan',
+                    icon='fa-handshake-angle',
+                    colspan=9) }}
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="text-muted small mt-3">
+    <i class="fas fa-circle-info me-1"></i>
+    A loan taken adds cash and creates a payable; a loan given sends cash out and creates a receivable.
+    Both post the matching loan category, so they appear in the Cash Flow register and in the day close.
+</div>
+{% endblock %}

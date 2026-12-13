@@ -1,0 +1,114 @@
+{
+  "hdc/app.py": {
+    "create_app": 169
+  },
+  "hdc/core/schema.py": {
+    "_ensure_cashflow_schema": 244,
+    "_ensure_tool_rental_schema": 479,
+    "_run_migrations": 1004
+  },
+  "hdc/routes/accounts.py": {
+    "hdc_accounts": 441,
+    "hdc_accounts_entries": 255,
+    "register": 1064
+  },
+  "hdc/routes/api_purchase.py": {
+    "register": 798
+  },
+  "hdc/routes/dashboard.py": {
+    "hdc_kpi_detail": 401,
+    "register": 621
+  },
+  "hdc/routes/office.py": {
+    "register": 754
+  },
+  "hdc/routes/parties.py": {
+    "hdc_parties": 204
+  },
+  "hdc/routes/payroll.py": {
+    "hdc_payroll_generate": 400
+  },
+  "hdc/routes/purchase_v2.py": {
+    "hdc_purchase_v2_delivered": 172,
+    "hdc_purchase_v2_items": 171,
+    "hdc_purchase_v2_purchases": 193,
+    "hdc_purchase_v2_suppliers": 223,
+    "hdc_purchase_v2_suppliers_by_site": 160,
+    "register": 2426
+  },
+  "hdc/routes/reports.py": {
+    "hdc_project_report_xlsx": 232,
+    "hdc_reports": 258,
+    "hdc_reports_glance": 234,
+    "register": 882
+  },
+  "hdc/routes/settings.py": {
+    "hdc_settings": 153
+  },
+  "hdc/routes/subcontractors.py": {
+    "hdc_pay_subcontractor": 158,
+    "hdc_subcontractor_attendance_page": 261,
+    "hdc_subcontractor_labour_attendance": 326,
+    "hdc_subcontractor_ledger": 166,
+    "register": 1689
+  },
+  "hdc/routes/timekeeping.py": {
+    "hdc_attendance": 510,
+    "register": 681
+  },
+  "hdc/routes/tool_rental/inventory.py": {
+    "hdc_tool_rental_inventory": 232,
+    "register": 651
+  },
+  "hdc/routes/tool_rental/pages.py": {
+    "hdc_tool_rental_reports": 188
+  },
+  "hdc/routes/tool_rental/rentals.py": {
+    "hdc_tool_rental_create": 265,
+    "hdc_tool_rental_return": 283,
+    "hdc_tool_rental_transfer": 283,
+    "hdc_tool_rental_update": 202,
+    "register": 1226
+  },
+  "hdc/routes/tool_rental/shared.py": {
+    "_create_transfer_rental": 565,
+    "_new_rental_page_context": 283
+  },
+  "hdc/routes/workers.py": {
+    "hdc_worker_payment": 266,
+    "register": 880
+  },
+  "hdc/services/accounts.py": {
+    "_account_kpi_detail_context": 231,
+    "_accounts_reconciliation_findings": 270,
+    "_accounts_reconciliation_snapshot": 156,
+    "_create_accounts_transaction_with_sync": 629,
+    "_run_accounts_backfill": 298
+  },
+  "hdc/services/cashflow_register.py": {
+    "save_manual_cash_flow_entry": 284
+  },
+  "hdc/services/money_hub.py": {
+    "get_pending_payables_detailed": 221,
+    "get_smooth_entry_config": 152
+  },
+  "hdc/services/parties.py": {
+    "party_ledger": 178
+  },
+  "hdc/services/reporting.py": {
+    "_build_stage_event_ledger": 191
+  },
+  "hdc/services/tool_audit.py": {
+    "reverse_audit_adjustments": 198
+  },
+  "hdc/services/tool_rental.py": {
+    "ensure_tool_serials": 161,
+    "record_tool_purchase_batch": 215
+  },
+  "hdc/services/tool_tracking.py": {
+    "tool_ledger": 327
+  },
+  "hdc/services/tool_txn_entry.py": {
+    "record_return": 292
+  }
+}

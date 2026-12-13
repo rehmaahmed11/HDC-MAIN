@@ -1,0 +1,209 @@
+{% extends "shared/base.html" %}
+{% from "users/_permission_editor.html" import render_permission_tree %}
+{% from "users/_record_access_editor.html" import render_record_access %}
+{% block title %}User Management{% endblock %}
+{% block page_heading %}User Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/user_access.css') }}">
+<style>
+.access-matrix{font-size:.9rem}.access-section{border:1px solid var(--bs-border-color,#dee2e6);border-radius:.65rem;padding:.65rem .8rem;background:var(--bs-body-bg,#fff)}
+.access-section-title{font-weight:700;color:#24443d;margin-bottom:.25rem}.access-row{display:grid;grid-template-columns:minmax(180px,1fr) 90px 90px;align-items:center;gap:.5rem;padding:.32rem .1rem;border-top:1px solid rgba(120,140,135,.15)}
+.access-check{display:flex;align-items:center;gap:.42rem;margin:0;cursor:pointer}.access-check .form-check-input{margin:0}.access-matrix select[multiple]{min-height:135px}
+@media(max-width:520px){.access-row{grid-template-columns:minmax(120px,1fr) 68px 68px;font-size:.82rem}}
+</style>
+<div class="alert alert-info mt-3 mb-0" role="note">
+    <i class="fas fa-shield-halved me-2"></i><strong>Viewing passwords:</strong>
+    use the <i class="fas fa-eye mx-1"></i> button in the Password column to show an account's current password. Login still checks a one-way hash; the viewable copy is stored encrypted on the server, and every view is recorded in the Event Recorder.
+    A password set before this feature existed shows <em>Not saved yet</em>: it cannot be read back from its hash, so set a new password once (<em>Password / reset</em>) to make it viewable.
+    Anyone with admin access can see every password, so keep admin accounts to people you trust and share passwords over a trusted channel.
+</div>
+{% if password_vault_problem %}
+<div class="alert alert-warning mt-2 mb-0" role="alert">
+    <i class="fas fa-triangle-exclamation me-2"></i><strong>Password viewing is off on this server.</strong> {{ password_vault_problem }}
+    Logins and password resets still work; new passwords just won't be viewable until this is fixed.
+</div>
+{% endif %}
+<div class="row g-3 mt-1">
+    <div class="col-xl-4">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header"><i class="fas fa-user-plus me-2"></i>Add New User</div>
+            <div class="card-body">
+                <form method="POST" data-hdc-dialog>
+                    <input type="hidden" name="action" value="add">
+                    <div class="mb-3"><label class="form-label">Username *</label><input type="text" name="username" class="form-control" placeholder="e.g. manager_ali" required></div>
+                    <div class="mb-3"><label class="form-label">Password *</label><input type="password" name="password" class="form-control" placeholder="8+ characters with upper/lower, number and symbol" autocomplete="new-password" minlength="8" required></div>
+                    <div class="mb-3">
+                        <label class="form-label">Base role</label>
+                        <select name="role" class="form-select">
+                            <option value="manager">Manager — operational access</option>
+                            <option value="accountant">Accountant — finance role</option>
+                            <option value="staff">Staff — operational role</option>
+                            <option value="admin">Admin — full access</option>
+                        </select>
+                        <div class="form-text">Choose a base role, then optionally define an exact page-by-page access map below. Admin accounts remain unrestricted.</div>
+                    </div>
+                    <details class="mb-3 border rounded p-2">
+                        <summary class="fw-semibold">Configure custom access now</summary>
+                        <div class="form-check form-switch my-3">
+                            <input class="form-check-input" type="checkbox" role="switch" name="custom_permissions" value="1" id="newCustomAccess">
+                            <label class="form-check-label" for="newCustomAccess">Use custom permissions (unchecked uses role defaults)</label>
+                        </div>
+                        {{ render_permission_tree(page_tree, stages) }}
+                        {{ render_record_access(record_catalog, project_options=project_options, stages_by_project=stages_by_project) }}
+                    </details>
+                    <button type="submit" class="btn btn-mint w-100"><i class="fas fa-user-plus me-1"></i>Create User</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-8">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center"><span><i class="fas fa-users me-2"></i>All Users</span><span class="badge bg-light text-dark">{{ users|length }}</span></div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm align-middle mb-0">
+                    <thead><tr><th>#</th><th>Username</th><th>Password</th><th>Role / Access</th><th>Status</th><th>Created</th><th>Account actions</th></tr></thead>
+                    <tbody>
+                    {% for u in users %}
+                    <tr {{ u|hdc_row_attrs }} class="{% if u.id == current_user.id %}table-active{% endif %}">
+                        <td class="text-muted">{{ loop.index }}</td>
+                        <td><strong>{{ u.username }}</strong>{% if u.id == current_user.id %}<span class="badge bg-primary ms-1">You</span>{% endif %}</td>
+                        <td style="min-width:10.5rem" data-password-cell data-username="{{ u.username }}" data-password-url="{{ url_for('hdc_user_password_reveal', user_id=u.id) }}">
+                            {% if password_vault_problem %}
+                            <span class="small text-muted" title="{{ password_vault_problem }}">Unavailable</span>
+                            {% elif u.password_vault %}
+                            <span class="font-monospace text-muted" data-password-mask>••••••••</span><code class="user-select-all text-body text-break" data-password-value hidden></code>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-1" data-password-toggle aria-pressed="false" aria-label="Show password for {{ u.username }}" title="Show password"><i class="fas fa-eye"></i></button>
+                            <div class="small text-danger text-wrap" style="max-width:220px" data-password-error role="alert" hidden></div>
+                            {% else %}
+                            <span class="small text-muted" title="This password was set before password viewing existed. Set a new password (Password / reset) to make it viewable.">Not saved yet</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {% if u.role == 'admin' %}bg-danger{% elif u.role == 'manager' %}bg-success{% else %}bg-info text-dark{% endif %}">{{ u.role|title }}</span>
+                            {% if u.permissions_json %}<span class="badge bg-primary">Custom</span>{% else %}<span class="badge bg-secondary">Role defaults</span>{% endif %}
+                            {% if u.record_scope_enabled and u.role != 'admin' %}<div class="small text-primary mt-1"><i class="fas fa-shield-halved me-1"></i>Exact data only</div>{% endif %}
+                            {% if u.stage_scope_enabled %}<div class="small text-warning-emphasis mt-1"><i class="fas fa-layer-group me-1"></i>Stage-limited</div>{% endif %}
+                        </td>
+                        <td>
+                            {% if u.is_active %}<span class="badge bg-success"><i class="fas fa-circle-check me-1"></i>Active</span>
+                            {% else %}<span class="badge bg-secondary"><i class="fas fa-circle-pause me-1"></i>Suspended</span>{% endif %}
+                        </td>
+                        <td class="text-muted small">{{ u.created_at.strftime('%Y-%m-%d') if u.created_at else '—' }}</td>
+                        <td class="text-nowrap">
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#access-{{ u.id }}" aria-expanded="false" aria-controls="access-{{ u.id }}"><i class="fas fa-sliders me-1"></i>Access</button>
+                            <button class="btn btn-sm btn-outline-warning btn-wrap" type="button" data-bs-toggle="collapse" data-bs-target="#password-settings-{{ u.id }}" aria-expanded="false" aria-controls="password-settings-{{ u.id }}" title="Set a new password for this account"><i class="fas fa-key me-1"></i>Password / reset</button>
+                            {% if u.id != current_user.id %}
+                            <form method="POST" class="d-inline ms-1" onsubmit="{% if u.is_active %}return confirm('Suspend this account? The user will be signed out.');{% else %}return true;{% endif %}">
+                                <input type="hidden" name="action" value="set_status"><input type="hidden" name="user_id" value="{{ u.id }}">
+                                <input type="hidden" name="status" value="{{ 'suspended' if u.is_active else 'active' }}">
+                                <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}" aria-label="{{ 'Suspend' if u.is_active else 'Activate' }} {{ u.username }}" title="{{ 'Suspend login' if u.is_active else 'Reactivate account' }}">
+                                    <i class="fas {% if u.is_active %}fa-user-slash{% else %}fa-user-check{% endif %} me-1"></i>{{ 'Suspend' if u.is_active else 'Activate' }}
+                                </button>
+                            </form>
+                            <form method="POST" class="d-inline ms-1" data-hdc-confirm="Delete this user permanently?">
+                                <input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="{{ u.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete {{ u.username }}" title="Delete user"><i class="fas fa-trash"></i></button>
+                            </form>
+                            {% else %}
+                            <span class="small text-muted ms-1">Your account</span>
+                            {% endif %}
+                            <div class="collapse mt-2" id="password-settings-{{ u.id }}">
+                                <div class="p-3 border rounded bg-body-tertiary" style="min-width:280px;max-width:650px;white-space:normal">
+                                    <div class="fw-semibold mb-1"><i class="fas fa-lock me-1"></i>Password settings for {{ u.username }}</div>
+                                    <p class="small text-muted mb-2">Set a new password for this account. The old one stops working immediately and the user is signed out. The new password is also saved (encrypted) so it can be viewed from the Password column.</p>
+                                    <form method="POST" data-hdc-dialog>
+                                        <input type="hidden" name="action" value="reset_password"><input type="hidden" name="user_id" value="{{ u.id }}">
+                                        <div class="row g-2">
+                                            <div class="col-md-6">
+                                                <label class="form-label small mb-1" for="new-password-{{ u.id }}">New password</label>
+                                                <input type="password" id="new-password-{{ u.id }}" name="new_password" class="form-control form-control-sm" placeholder="8+ chars, upper/lower, number, symbol" autocomplete="new-password" minlength="8" data-managed-password required>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label small mb-1" for="confirm-password-{{ u.id }}">Confirm new password</label>
+                                                <input type="password" id="confirm-password-{{ u.id }}" name="confirm_password" class="form-control form-control-sm" placeholder="Enter it again" autocomplete="new-password" minlength="8" data-managed-password required>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+                                            <label class="form-check small mb-0"><input class="form-check-input" type="checkbox" data-password-reveal><span class="form-check-label">Show typed password</span></label>
+                                            <button type="submit" class="btn btn-warning btn-sm"><i class="fas fa-key me-1"></i>Set new password</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr class="collapse" id="access-{{ u.id }}"><td colspan="7" class="p-0 border-0">
+                        <form method="POST" class="p-3 bg-body-tertiary border-bottom" data-hdc-dialog>
+                            <input type="hidden" name="action" value="configure_permissions"><input type="hidden" name="user_id" value="{{ u.id }}">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div><strong>Access for {{ u.username }}</strong><div class="small text-muted">Changes take effect on their next request.{% if u.role == 'admin' %} Admin role always has unrestricted access.{% endif %}</div></div>
+                                <div class="d-flex align-items-center gap-3 flex-wrap">
+                                    <label class="small mb-0">Base role
+                                        <select name="role" class="form-select form-select-sm d-inline-block ms-1" style="width:auto">
+                                            {% if u.role not in ['admin','manager','accountant','staff'] %}<option value="{{ u.role or '' }}" selected>{{ u.role or 'Unassigned' }} (legacy)</option>{% endif %}
+                                            <option value="manager" {% if u.role == 'manager' %}selected{% endif %}>Manager</option>
+                                            <option value="accountant" {% if u.role == 'accountant' %}selected{% endif %}>Accountant</option>
+                                            <option value="staff" {% if u.role == 'staff' %}selected{% endif %}>Staff</option>
+                                            <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Admin</option>
+                                        </select>
+                                    </label>
+                                    <label class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" name="custom_permissions" value="1" {% if u.permissions_json %}checked{% endif %}><span class="form-check-label">Use custom access map</span></label>
+                                </div>
+                            </div>
+                            {{ render_permission_tree(page_tree, stages, permissions_by_user.get(u.id, {}), read_stage_ids_by_user.get(u.id, []), write_stage_ids_by_user.get(u.id, []), u.stage_scope_enabled, 'u' ~ u.id) }}
+                            {{ render_record_access(record_catalog, record_cards_by_user.get(u.id, []), u.record_scope_enabled, 'u' ~ u.id, project_options, stages_by_project, cascade_branches_by_user.get(u.id, [])) }}
+                            <div class="d-flex justify-content-end gap-2 mt-3"><button type="submit" class="btn btn-primary"><i class="fas fa-check me-1"></i>Save access</button></div>
+                        </form>
+                    </td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-3 py-3 border-top small text-muted">
+                <strong>Role defaults</strong> preserve current system behavior. Enable <strong>Only selected data (strict)</strong> for deny-by-default control of individual records and actions. A custom map replaces page access with only the checked Read / Write grants; write always requires read. Admin-only operations retain their existing stricter checks.
+            </div>
+        </div>
+        <div class="alert alert-info mt-3 mb-0"><i class="fas fa-shield-halved me-2"></i><strong>Stage limits are data limits, not just menu controls.</strong> When enabled, stage pages and ORM records for unselected stages are blocked or filtered, including direct URLs and submitted stage IDs.</div>
+    </div>
+</div>
+<script>
+(function(){
+  document.querySelectorAll('[data-password-reveal]').forEach(function(toggle){
+    toggle.addEventListener('change',function(){
+      var form=toggle.closest('form');
+      form.querySelectorAll('[data-managed-password]').forEach(function(input){input.type=toggle.checked?'text':'password';});
+    });
+  });
+  document.querySelectorAll('[data-access-search]').forEach(function(input){input.addEventListener('input',function(){
+    var q=input.value.trim().toLowerCase(), form=input.closest('form');
+    form.querySelectorAll('.access-section').forEach(function(section){
+      var rows=section.querySelectorAll('.access-row'), visible=0;
+      rows.forEach(function(row){var show=!q||row.textContent.toLowerCase().indexOf(q)!==-1;row.hidden=!show;if(show)visible++;});
+      section.hidden=!!q&&rows.length>0&&!visible;
+    });
+  });});
+  document.querySelectorAll('[data-access-bulk]').forEach(function(btn){btn.addEventListener('click',function(){
+    var form=btn.closest('form'), mode=btn.getAttribute('data-access-bulk');
+    form.querySelectorAll('.access-read,.access-write').forEach(function(box){box.checked=mode==='clear'?false:(mode==='read'?box.classList.contains('access-read'):true);});
+  });});
+  document.querySelectorAll('.access-write').forEach(function(write){write.addEventListener('change',function(){if(write.checked){var read=write.closest('.access-row').querySelector('.access-read');if(read)read.checked=true;}});});
+  document.querySelectorAll('.access-read').forEach(function(read){read.addEventListener('change',function(){if(!read.checked){var write=read.closest('.access-row').querySelector('.access-write');if(write)write.checked=false;}});});
+  document.querySelectorAll('select[name="write_stage_ids"]').forEach(function(writeSelect){
+    var form=writeSelect.closest('form'), readSelect=form.querySelector('select[name="read_stage_ids"]');
+    if(!readSelect)return;
+    writeSelect.addEventListener('change',function(){
+      Array.from(writeSelect.options).forEach(function(option){if(option.selected){var readOption=Array.from(readSelect.options).find(function(x){return x.value===option.value;});if(readOption)readOption.selected=true;}});
+    });
+    readSelect.addEventListener('change',function(){
+      Array.from(readSelect.options).forEach(function(option){if(!option.selected){var writeOption=Array.from(writeSelect.options).find(function(x){return x.value===option.value;});if(writeOption)writeOption.selected=false;}});
+    });
+  });
+})();
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/user_access.js') }}"></script>
+{% endblock %}

@@ -55,3 +55,8 @@ qa/screenshots/
 
 # Runtime bootstrap coordination (same directory as the SQLite database)
 *.bootstrap.lock
+
+# Previous app snapshot (PRD_WIRING_PLAN.md): reference copy, not part of the app
+previous_app/**/__pycache__/
+previous_app/**/*.pyc
+previous_app/**/node_modules/

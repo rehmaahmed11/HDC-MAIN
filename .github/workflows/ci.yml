@@ -36,6 +36,41 @@ jobs:
       - name: Ensure databases and archives stay out of Git
         run: python scripts/check_db_safety.py
 
+      - name: Health endpoint (PRD D5)
+        # A health check must fail closed: 503 on a broken database, never 200.
+        run: python -m unittest tests.test_healthz
+
+      - name: Living inventory (PRD E4)
+        # Regenerated from the live app, so it cannot drift from what shipped.
+        run: |
+          python scripts/gen_inventory.py --write
+          python -m unittest tests.test_inventory
+
+      - name: Design system (PRD C1/C2/C4/C5)
+        # Pins the shared page components, the non-colour design tokens, and
+        # the fact that both are additive: a page that ignores them is
+        # unaffected, and migrating one cannot change how it looks.
+        run: python -m unittest tests.test_design_system
+
+      - name: Loans page (PRD D1)
+        # The Loans service was complete at the baseline but unreachable;
+        # this pins the page and the "one ledger" guarantee.
+        run: python -m unittest tests.test_loans_page
+
+      - name: Check the route access table
+        # PRD workstream B2: every mutating route must be declared, and every
+        # declared write must actually contain a guard in its view.
+        run: |
+          python scripts/gen_route_access.py
+          python -m unittest tests.test_route_access
+
+      - name: Check the feature contract (nothing removed)
+        # PRD_WIRING_PLAN.md promises the redesign never drops a current option.
+        # This compares the live app against qa/feature_contract.json and fails
+        # if any route, model, template or asset disappeared. Additions pass;
+        # an intentional removal must update the manifest in the same commit.
+        run: python scripts/check_feature_contract.py
+
       - name: Tools section regression smoke
         # Named, fast signal for the Tools area: every fix recorded in
         # TOOLS_SECTION_CRUD_HEALTH_AUDIT.md has a case in test_tool_crud_gaps,

@@ -1,0 +1,195 @@
+{#
+  Shared interface components (PRD workstream C1 + C2).
+
+  WHAT THIS IS
+  ------------
+  The app has 140 templates and each domain had invented its own version of four
+  things: a page skeleton, a table card, a form card and an empty state.  That is
+  why two list pages built by two people look like two applications.
+
+  This file is the single definition of those four.  It is ADDITIVE:
+
+    * it defines macros only — importing it changes nothing on its own;
+    * no page is forced to migrate; a page that never imports it renders
+      exactly as before;
+    * every macro emits markup the app already uses, so adopting one is a
+      no-visual-change edit.
+
+  USAGE (one import at the top of a template)
+      {% import "shared/_ui.html" as ui %}
+      {{ ui.empty_state('No loans yet', 'Open one to get started.',
+                        action_url=url_for('hdc_loan_new'),
+                        action_label='Open Loan', icon='fa-handshake-angle') }}
+#}
+
+{# ---------------------------------------------------------------------------
+   C2a. Empty state.
+
+   An empty table is a dead end unless it says what is missing and what to do.
+   The existing pages hand-write this three different ways; this is the one
+   shape.  `action_url`/`action_label` are optional — omit them for a
+   genuinely read-only list.
+   --------------------------------------------------------------------------- #}
+{% macro empty_state(title, hint=None, action_url=None, action_label=None,
+                     icon='fa-inbox', colspan=None) -%}
+    {%- if colspan -%}
+    <tr class="hdc-empty-row">
+        <td colspan="{{ colspan }}" class="text-center py-5">
+    {%- else -%}
+    <div class="hdc-empty-state text-center py-5">
+    {%- endif %}
+        <div class="hdc-empty-icon mb-2" aria-hidden="true">
+            <i class="fas {{ icon }} fa-2x text-muted"></i>
+        </div>
+        <div class="hdc-empty-title fw-semibold">{{ title }}</div>
+        {% if hint %}<div class="hdc-empty-hint text-muted small mt-1">{{ hint }}</div>{% endif %}
+        {% if action_url and action_label %}
+        <a href="{{ action_url }}" class="btn btn-mint btn-sm mt-3">
+            <i class="fas fa-plus-lg me-1"></i>{{ action_label }}
+        </a>
+        {% endif %}
+    {%- if colspan -%}
+        </td>
+    </tr>
+    {%- else -%}
+    </div>
+    {%- endif %}
+{%- endmacro %}
+
+
+{# ---------------------------------------------------------------------------
+   C2b. List card.
+
+   `content` is the caller's table markup.  The card supplies the frame, the
+   optional header with a count, and — critically — the horizontal scroll
+   wrapper, which is the thing pages keep forgetting on a phone.
+
+   Call it with {% call ui.list_card(...) %} … {% endcall %}.
+   --------------------------------------------------------------------------- #}
+{% macro list_card(title=None, icon=None, count=None, subtitle=None) -%}
+<div class="card hdc-card hdc-list-card">
+    {% if title %}
+    <div class="card-header hdc-card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+            <span class="fw-semibold">
+                {% if icon %}<i class="fas {{ icon }} me-2"></i>{% endif %}{{ title }}
+            </span>
+            {% if count is not none %}
+            <span class="badge bg-light text-muted ms-2">{{ count }}</span>
+            {% endif %}
+            {% if subtitle %}<div class="small text-muted mt-1">{{ subtitle }}</div>{% endif %}
+        </div>
+        {{ caller('header_extra') if caller is defined else '' }}
+    </div>
+    {% endif %}
+    <div class="table-responsive hdc-list-card-body">
+        {{ caller() }}
+    </div>
+</div>
+{%- endmacro %}
+
+
+{# ---------------------------------------------------------------------------
+   C2c. Form card.
+
+   `actions` is the save/cancel bar.  The dirty-guard is opt-in via
+   `dirty_guard=True`: it warns before navigating away from unsaved input,
+   which is the single most-requested behaviour on the long rental forms.
+   --------------------------------------------------------------------------- #}
+{% macro form_card(action, title=None, icon=None, submit_label='Save',
+                   cancel_url=None, dirty_guard=False, method='post',
+                   enctype=None, submit_icon='fa-floppy-disk') -%}
+<form method="{{ method }}" action="{{ action }}"
+      {% if enctype %}enctype="{{ enctype }}"{% endif %}
+      {% if dirty_guard %}data-hdc-dirty-guard="1"{% endif %}>
+    {% if title %}
+    <div class="card-header hdc-card-header">
+        <span class="fw-semibold">
+            {% if icon %}<i class="fas {{ icon }} me-2"></i>{% endif %}{{ title }}
+        </span>
+    </div>
+    {% endif %}
+    <div class="card-body hdc-form-card-body">
+        {{ caller() }}
+    </div>
+    <div class="card-footer d-flex justify-content-end gap-2">
+        {% if cancel_url %}
+        <a href="{{ cancel_url }}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+        {% endif %}
+        <button type="submit" class="btn btn-mint btn-sm">
+            <i class="fas {{ submit_icon }} me-1"></i>{{ submit_label }}
+        </button>
+    </div>
+</form>
+{%- endmacro %}
+
+
+{# ---------------------------------------------------------------------------
+   C2d. A labelled field.
+
+   Binds the label to the input with `for`, which is the accessibility rule
+   pages keep breaking by writing a bare <label>.  `errors` renders the
+   invalid state without a page-level flash.
+   --------------------------------------------------------------------------- #}
+{% macro field(name, label, value=None, type='text', required=False,
+               hint=None, errors=None, placeholder=None, inputmode=None,
+               options=None, empty_option=None) -%}
+<div class="mb-3">
+    <label class="form-label" for="f-{{ name }}">
+        {{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}
+    </label>
+    {% if options is not none %}
+    <select class="form-select{% if errors %} is-invalid{% endif %}"
+            id="f-{{ name }}" name="{{ name }}" {% if required %}required{% endif %}
+            {% if errors %}aria-invalid="true"{% endif %}>
+        {% if empty_option %}<option value="">{{ empty_option }}</option>{% endif %}
+        {% for opt in options %}
+        <option value="{{ opt.value }}" {% if value|string == opt.value|string %}selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+    </select>
+    {% elif type == 'textarea' %}
+    <textarea class="form-control{% if errors %} is-invalid{% endif %}" id="f-{{ name }}"
+              name="{{ name }}" rows="2" {% if required %}required{% endif %}
+              {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+              {% if errors %}aria-invalid="true"{% endif %}>{{ value or '' }}</textarea>
+    {% else %}
+    <input type="{{ type }}" class="form-control{% if errors %} is-invalid{% endif %}"
+           id="f-{{ name }}" name="{{ name }}" value="{{ value or '' }}"
+           {% if required %}required{% endif %}
+           {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+           {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+           {% if errors %}aria-invalid="true"{% endif %}>
+    {% endif %}
+    {% if errors %}
+    <div class="invalid-feedback d-block" role="alert">{{ errors }}</div>
+    {% endif %}
+    {% if hint %}<div class="form-text">{{ hint }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+
+{# ---------------------------------------------------------------------------
+   C2e. Status badge — one mapping for the whole app.
+
+   The app used five different colours for "open" across five pages.  This is
+   the mapping; pass the domain status and it picks the right one.
+   --------------------------------------------------------------------------- #}
+{% macro status_badge(status, label=None) -%}
+    {%- set s = (status or '')|string|lower -%}
+    {%- if s in ('open', 'active', 'in_progress', 'running') -%}
+        {%- set cls = 'bg-primary' -%}
+    {%- elif s in ('closed', 'completed', 'done', 'delivered') -%}
+        {%- set cls = 'bg-secondary' -%}
+    {%- elif s in ('overdue', 'late', 'pending') -%}
+        {%- set cls = 'bg-warning text-dark' -%}
+    {%- elif s in ('void', 'voided', 'cancelled', 'suspended', 'scrapped') -%}
+        {%- set cls = 'bg-dark' -%}
+    {%- elif s in ('paid', 'settled', 'recovered', 'approved') -%}
+        {%- set cls = 'bg-success' -%}
+    {%- elif s in ('expired', 'defaulted', 'written_off') -%}
+        {%- set cls = 'bg-danger' -%}
+    {%- else -%}
+        {%- set cls = 'bg-light text-muted' -%}
+    {%- endif -%}
+<span class="badge {{ cls }}">{{ label or status or '—' }}</span>
+{%- endmacro %}

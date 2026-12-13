@@ -1,0 +1,2339 @@
+{% extends "shared/base.html" %}
+{% set is_edit = edit_rental is defined and edit_rental %}
+{% block title %}{% if is_edit %}Edit Rental {{ edit_rental.rental_code }}{% else %}New Rental{% endif %}{% endblock %}
+{% block page_heading %}{% if is_edit %}Edit Rental {{ edit_rental.rental_code }}{% else %}New Rental{% endif %}{% endblock %}
+
+{# The rental creation form lives on its own page so the Rentals hub stays a
+   simple summary + list. The form reads as one sequence of numbered steps:
+   1 from where → 2 which tools → 3 to whom → 4 rent type & terms →
+   5 settle the previous holder (transfer).
+   A new rental takes its tools from the store picker; a transfer finds its
+   source site-first or tool-first and lists the holder's tools (with per-tool
+   rates) in the same step. The destination site/customer fields adapt to the
+   selected renter type, and a no-additional-rent choice hides the rate inputs
+   without hiding tools.
+
+   Every rental made here shows below the form, newest first, with the one just
+   created highlighted. Opening a row leads to its detail page (returns /
+   payments / moves). #}
+{% block content %}
+{% set tools_active = 'rentals' %}
+{% from "shared/_combo_field.html" import combo_field, combo_select %}
+{% include "tool_rental/_tools_nav.html" %}
+
+<style>
+.tool-rental-form-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:4px 0 16px; flex-wrap:wrap; }
+.tool-rental-form-header h2 { margin:0; font-size:1.35rem; }
+.tool-rental-form-subtitle { color:var(--text-muted, #64748b); margin-top:3px; }
+/* A freshly created rental is tinted so the eye lands on it in the list below. */
+.tool-rental-row.is-new { background:var(--bs-success-bg-subtle, #e7f7ee); box-shadow:inset 3px 0 0 var(--bs-success, #10b981); }
+.tool-rental-row:hover { background:var(--card-header-bg); }
+.tool-rental-row.is-new:hover { background:var(--bs-success-bg-subtle, #e7f7ee); }
+#billingHint { display:block; margin-top:2px; }
+/* Every step of the form starts with the same numbered heading, so the operator
+   always reads it in one order: what → from where → tools → to whom → terms. */
+.txn-step-heading { font-size:.95rem; font-weight:700; border-left:3px solid var(--bs-primary, #2563eb);
+                    padding-left:.5rem; }
+.txn-step-choice { border:1px dashed var(--card-border, #e2e8f0); border-radius:.5rem;
+                   padding:.5rem .75rem; background:var(--bs-tertiary-bg, #f8fafc); }
+.tool-item-row .form-label.small { margin-bottom:2px; }
+.transfer-tools-list { background:var(--card-bg, #fff); }
+.transfer-holders-list { background:var(--card-bg, #fff); max-height:260px; overflow:auto; }
+.transfer-holder-row { cursor:pointer; }
+.transfer-holder-row:last-child { border-bottom:0 !important; }
+.transfer-holder-row + .transfer-holder-row { border-top:1px dashed var(--card-border, #e2e8f0); }
+.transfer-holder-row .form-check-input { flex:0 0 auto; }
+.transfer-tool-row:last-child { border-bottom:0 !important; }
+.transfer-tool-row .form-check-input { flex:0 0 auto; }
+@media (max-width:767.98px) {
+  .transfer-tool-row .transfer-rate-cell { padding-left:2.1rem; }
+}
+@media (max-width:575.98px) {
+  .tool-rental-form-header { align-items:flex-start; }
+}
+</style>
+
+<div class="tool-rental-form-header">
+    <div>
+        <h2><i class="fas fa-{% if is_edit %}pen{% else %}plus{% endif %} me-2" aria-hidden="true"></i><span id="pageFormHeading">{% if is_edit %}Edit Rental · {{ edit_rental.rental_code }}{% else %}New Rental{% endif %}</span></h2>
+        <div class="tool-rental-form-subtitle">
+            {% if is_edit %}
+                The same form that created {{ edit_rental.rental_code }}, prefilled with what was saved. Change what you need and save.
+            {% else %}
+                Answer the steps in order: from where → which tools → to whom → rent &amp; terms. Rentals made here appear below.
+            {% endif %}
+        </div>
+    </div>
+    {% if is_edit %}
+    <a href="{{ url_for('hdc_tool_rental_detail', rental_id=edit_rental.id) }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Back to rental
+    </a>
+    {% else %}
+    <a href="{{ url_for('hdc_tool_rental') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Back to rentals
+    </a>
+    {% endif %}
+</div>
+
+<div class="card hdc-card mb-3">
+    <div class="card-header hdc-card-header"><h5 class="mb-0"><i class="fas fa-file-contract me-2" aria-hidden="true"></i><span id="rentalFormTitle">{% if is_edit %}Edit rental details{% else %}Rental details{% endif %}</span></h5></div>
+    <div class="card-body">
+        {% if is_edit and edit_items_locked %}
+        <div class="alert alert-warning py-2 small">
+            <i class="fas fa-lock me-1" aria-hidden="true"></i>
+            A return or transfer is already recorded on this rental, so its tool lines are locked. You can still correct the details below; use the rental's Return / Transfer forms to move its tools.
+        </div>
+        {% endif %}
+        {% if is_edit and edit_billing_locked %}
+        <div class="alert alert-info py-2 small">
+            <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+            Money has already been received (or a discount granted) on this
+            rental, so its rent type stays as saved.
+        </div>
+        {% endif %}
+        <form method="POST" action="{% if is_edit %}{{ url_for('hdc_tool_rental_update', rental_id=edit_rental.id) }}{% else %}{{ url_for('hdc_tool_rental_create') }}{% endif %}" id="createRentalForm">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <div class="row g-3">
+                {# ── One form, one reading order.  The steps below follow the
+                   Tools transaction page layout (see tool_txn.html):
+                   from where → which tools → to whom → rent & terms →
+                   settle the previous holder.  Each step heading carries the modes
+                   it belongs to, so applyTxnModes() hides whole steps at once. #}
+
+                <!-- transaction type is always new_rental on this page -->
+                <input type="hidden" name="txn_type" id="txnType" value="new_rental">
+
+                <div class="col-12" data-txn-modes="new_rental transfer">
+                    <h6 class="txn-step-heading mb-2"><i class="fas fa-truck-fast me-1" aria-hidden="true"></i>1 · From where are the tools coming?</h6>
+                </div>
+                <div class="col-12" data-txn-modes="new_rental">
+                    <div class="txn-step-choice">
+                        <i class="fas fa-warehouse me-1 text-success" aria-hidden="true"></i>
+                        <strong>From the store / warehouse.</strong>
+                        <span class="text-muted">Only tools that are in store right now are offered in the next step.</span>
+                    </div>
+                </div>
+                {# Transfer source can be found site-first or tool-first. A site
+                   often holds tools under more than one rental, so every holder
+                   at the chosen location is listed with a checkbox (and a
+                   "Select all"), and any combination of their tools can move
+                   together — each contributing rental still keeps its own exact
+                   location + hand-over record, which keeps the ledger precise. #}
+                <div class="col-12 d-none" id="transferSourceField" data-txn-modes="transfer">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="transferSearchMode">Find transfer source by</label>
+                            <select id="transferSearchMode" class="form-select" onchange="syncTransferSearchMode(true)">
+                                <option value="site">Site / location first</option>
+                                <option value="tool">Tool first</option>
+                            </select>
+                            <small class="text-muted d-block">Choose a site to see its tools, or choose a tool to see only locations where it is currently out.</small>
+                        </div>
+                        <div class="col-md-8" id="transferFromSiteField">
+                            {{ combo_select('transfer_location_key', 'transferFromSite', transfer_location_options,
+                               label='From site / current location',
+                               placeholder='Search a site or holder…',
+                               required=true,
+                               hint='Only current locations holding rented tools are listed.',
+                               max_items=80, empty_text='No current locations hold rented tools.') }}
+                        </div>
+                        <div class="col-md-8 d-none" id="transferFindToolField">
+                            {{ combo_select('transfer_tool_id', 'transferFindTool', transfer_tool_options,
+                               label='Find a tool that is currently out',
+                               placeholder='Search tool name or code…',
+                               required=true,
+                               hint='Only tools with a quantity still out are listed.',
+                               max_items=80, empty_text='No tools are currently out on rent.') }}
+                        </div>
+                        <div class="col-12 d-none" id="transferSourceRentalField">
+                            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                                <div>
+                                    <label class="form-label fw-semibold mb-0">From rental / holder</label>
+                                    <small id="transferHoldersSummary" class="text-muted d-block">Tick the holders at this location to transfer from.</small>
+                                </div>
+                                <label class="form-check d-flex align-items-center gap-2 mb-0">
+                                    <input type="checkbox" class="form-check-input mt-0" id="selectAllTransferHolders" onchange="toggleAllTransferHolders(this.checked)">
+                                    <span class="form-check-label">Select all holders</span>
+                                </label>
+                            </div>
+                            <div id="transferHoldersList" class="transfer-holders-list border rounded p-2">
+                                <div class="small text-muted">Choose a From site/location above to see the rentals holding tools there.</div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <small id="transferSourceInstructions" class="text-muted">Select a site/location to see its available tools.</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12" data-txn-modes="new_rental transfer">
+                    <h6 class="txn-step-heading mb-2"><i class="fas fa-toolbox me-1" aria-hidden="true"></i>2 · Which tools are moving?</h6>
+                </div>
+                <div class="col-12" id="newRentalTools" data-txn-modes="new_rental">
+                    <label class="form-label fw-semibold">{% if is_edit %}Tools on this rental{% else %}Tools to rent{% endif %}</label>
+
+                    {% if not is_edit %}
+                    <!-- Mode toggle: quantity-based or serial-based -->
+                    <div class="d-flex flex-wrap gap-3 mb-3">
+                        <label class="form-label small mb-0 fw-semibold" style="margin-bottom:0">Select by:</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="toolSelectMode" id="selectModeQty" value="quantity" checked onchange="toggleToolSelectMode()">
+                            <label class="form-check-label" for="selectModeQty">Quantity (enter how many)</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="toolSelectMode" id="selectModeSerial" value="serial" onchange="toggleToolSelectMode()">
+                            <label class="form-check-label" for="selectModeSerial">Individual Serials (pick specific pieces)</label>
+                        </div>
+                    </div>
+
+                    <!-- Legend for serial selection -->
+                    <div id="serialSelectInfo" class="alert alert-info py-2 small mb-3 d-none">
+                        <i class="fas fa-info-circle me-1"></i>
+                        <strong>Serial selection:</strong> When you select a tool, you'll see all its available serial numbers.
+                        Click on a serial to see its status, or tick multiple serials to add them to the rental.
+                        You can also search/filter serials within a tool.
+                    </div>
+                    {% endif %}
+
+                    {% if tools %}
+                    <!-- Quantity & Cascading Category -> Tool No rows -->
+                    <div id="quantityToolRows">
+                        {% if categories %}
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted mb-1" for="newRentalCategoryFilter">
+                                    <i class="fas fa-filter me-1"></i>Filter by Category (optional)
+                                </label>
+                                <select id="newRentalCategoryFilter" class="form-select form-select-sm" onchange="filterNewRentalToolsByCategory(this.value)">
+                                    <option value="">All Categories ({{ tools|length }} in-store tool types)</option>
+                                    {% for cat in categories %}
+                                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-8">
+                                <small class="text-muted d-block mt-3">
+                                    <i class="fas fa-warehouse text-success me-1"></i>Showing <strong>only tools currently in store</strong>. Select a tool category/type (e.g. Shovel, Wooden Plank, Wheel Barrow) and then pick its available <strong>Tool No / Serial Marking(s)</strong>.
+                                </small>
+                            </div>
+                        </div>
+                        {% endif %}
+                        <div id="toolItemsContainer">
+                            {% if is_edit and edit_items %}
+                            {# Edit mode: one prefilled row per saved line — the same
+                               fields the create form posts, plus the line's identity
+                               and the Tool No markings currently out for it. #}
+                            {% for line in edit_items %}
+                            {% set row_idx = loop.index0 %}
+                            <div class="row g-2 mb-2 tool-item-row align-items-end border rounded p-2 bg-light-subtle" data-edit-row="1" data-item-id="{{ line.item_id }}">
+                                <input type="hidden" name="rental_item_id[]" value="{{ line.item_id }}">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold" for="rentalToolSelect{{ row_idx }}Input">Tool Category / Main Tool</label>
+                                    <input type="text" id="rentalToolSelect{{ row_idx }}Input" class="form-control tool-select-search"
+                                           placeholder="Search tool name or code…" autocomplete="off"
+                                           role="combobox" aria-expanded="false" aria-autocomplete="list" aria-label="Tool"
+                                           data-hdc-combo="rentalToolSelect{{ row_idx }}" data-hdc-combo-strict="true" data-hdc-combo-manual="true">
+                                    <select name="tool_id[]" id="rentalToolSelect{{ row_idx }}" class="form-select tool-select d-none" required
+                                            data-hdc-combo-source>
+                                        <option value=""></option>
+                                        {% for t in tools %}
+                                        <option value="{{ t.id }}" data-category-id="{{ t.category_id or '' }}" data-rate="{{ t.rental_rate_per_day }}" data-avail="{{ t.available_qty }}" {% if t.id == line.tool_id %}selected{% endif %}>{{ t.name }} ({{ t.tool_code }}) — {{ "%.0f"|format(t.available_qty) }} in store</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label small fw-semibold">Quantity</label>
+                                    <input type="number" name="qty[]" class="form-control row-qty-input" value="{{ '%g'|format(line.qty) }}" placeholder="Qty" min="0.1" step="0.1" required>
+                                </div>
+                                <div class="col-6 col-md-3 rental-rate-cell">
+                                    <label class="form-label small rental-rate-label fw-semibold">Rent rate</label>
+                                    <input type="number" name="rate[]" class="form-control rental-rate-input" value="{{ '%g'|format(line.rate) }}" placeholder="Use saved rate" min="0" step="0.01">
+                                </div>
+                                <div class="col-2 col-md-1">
+                                    <button type="button" class="btn btn-outline-danger w-100" aria-label="Remove tool line" title="Remove tool line" onclick="removeToolRow(this)"><i class="fas fa-times" aria-hidden="true"></i></button>
+                                </div>
+                                {% if line.serials %}
+                                <div class="col-12 mt-2">
+                                    <small class="text-muted d-block mb-1"><i class="fas fa-hashtag me-1"></i>Tool No(s) out on this rental — they move with the quantity you save:</small>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        {% for sn in line.serials %}
+                                        <span class="badge bg-warning text-dark border"><i class="fas fa-hashtag me-1"></i>{{ sn }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                            {% else %}
+                            <div class="row g-2 mb-2 tool-item-row align-items-end border rounded p-2 bg-light-subtle">
+                                <input type="hidden" name="rental_item_id[]" value="">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold" for="rentalToolSelect0Input">Tool Category / Main Tool (In Store)</label>
+                                    <input type="text" id="rentalToolSelect0Input" class="form-control tool-select-search"
+                                           placeholder="Search tool name or code…" autocomplete="off"
+                                           role="combobox" aria-expanded="false" aria-autocomplete="list" aria-label="Tool"
+                                           data-hdc-combo="rentalToolSelect0" data-hdc-combo-strict="true" data-hdc-combo-manual="true">
+                                    <select name="tool_id[]" id="rentalToolSelect0" class="form-select tool-select d-none" required
+                                            data-hdc-combo-source>
+                                        <option value=""></option>
+                                        {% for t in tools %}
+                                        <option value="{{ t.id }}" data-category-id="{{ t.category_id or '' }}" data-rate="{{ t.rental_rate_per_day }}" data-avail="{{ t.available_qty }}">{{ t.name }} ({{ t.tool_code }}) — {{ "%.0f"|format(t.available_qty) }} available</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label small fw-semibold">Quantity</label>
+                                    <input type="number" name="qty[]" class="form-control row-qty-input" placeholder="Qty" min="0.1" step="0.1" required>
+                                </div>
+                                <div class="col-6 col-md-3 rental-rate-cell">
+                                    <label class="form-label small rental-rate-label fw-semibold">Rent rate</label>
+                                    <input type="number" name="rate[]" class="form-control rental-rate-input" placeholder="Use saved rate" min="0" step="0.01">
+                                </div>
+                                <div class="col-2 col-md-1">
+                                    <button type="button" class="btn btn-outline-danger w-100" aria-label="Remove tool line" title="Remove tool line" onclick="removeToolRow(this)"><i class="fas fa-times" aria-hidden="true"></i></button>
+                                </div>
+                                <!-- Data-driven Tool No / Serial Marking selector for the chosen tool -->
+                                <div class="col-12 mt-2 row-serial-picker-wrap d-none">
+                                    <input type="hidden" name="row_serial_ids[]" class="row-serial-ids-input" value="">
+                                    <div class="p-2 border rounded bg-white">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                            <label class="form-label small fw-semibold mb-0 text-success">
+                                                <i class="fas fa-hashtag me-1"></i>Select Tool No / Serial Marking (In Store Available Only):
+                                            </label>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <select class="form-select form-select-sm row-serial-quick-select" style="width:auto; min-width:190px;" onchange="quickSelectRowSerial(this)">
+                                                    <option value="">+ Quick pick Tool No…</option>
+                                                </select>
+                                                <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 small" onclick="selectAllRowSerials(this, true)">Select All</button>
+                                                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small" onclick="selectAllRowSerials(this, false)">Clear</button>
+                                            </div>
+                                        </div>
+                                        <div class="row-serial-badges d-flex flex-wrap gap-1 mt-1"></div>
+                                        <small class="text-muted d-block mt-1 row-serial-hint">Click specific Tool No markings (e.g. Shovel No 5, Shovel No 6) to rent those exact pieces, or type a Quantity to auto-pick.</small>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="addToolRow()"><i class="fas fa-plus me-1" aria-hidden="true"></i>Add another tool</button>
+                            <small id="billingHint" class="text-muted"></small>
+                        </div>
+                    </div>
+
+                    {% if not is_edit %}
+                    <!-- Serial-based tool picker -->
+                    <div id="serialToolPicker" class="d-none">
+                        <div class="card hdc-card border-mint">
+                            <div class="card-header hdc-card-header bg-mint-subtle">
+                                <span><i class="fas fa-qrcode me-2"></i>Available Tools &amp; Serials (In Store Only)</span>
+                                <span class="badge bg-secondary" id="serialPickerCount">0 serials available</span>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="tool-picker-search mb-3 px-3 pt-3">
+                                    <div class="row g-2">
+                                        <div class="col-md-5">
+                                            <label class="form-label small fw-semibold mb-1" for="serialToolCategorySelect">1. Select Tool Category / Main Tool</label>
+                                            <select id="serialToolCategorySelect" class="form-select" onchange="onSerialCategorySelectChange(this.value)">
+                                                <option value="">All In-Store Tool Categories</option>
+                                                {% for t in tools %}
+                                                <option value="{{ t.id }}">{{ t.name }} ({{ t.tool_code }}) — {{ "%.0f"|format(t.available_qty) }} in store</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-md-7">
+                                            <label class="form-label small fw-semibold mb-1" for="serialPickerSearch">2. Search / Filter Tool No (Serial Marking)</label>
+                                            <input type="text" id="serialPickerSearch" class="form-control"
+                                                   placeholder="Search e.g. Shovel No 5, Wooden Plank No 2, Wheel Barrow…"
+                                                   autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <small class="text-muted d-block mt-1">Select a main tool category on the left or search to pick specific in-store Tool Nos.</small>
+                                </div>
+                                <div class="serial-picker-list overflow-auto" style="max-height: 400px;" id="serialPickerList">
+                                    <div class="text-center py-4 text-muted">Loading available serials...</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Selected serials for rental -->
+                        <div class="mt-3">
+                            <label class="form-label fw-semibold">Selected Serials for Rental</label>
+                            <div class="d-flex flex-wrap gap-2 mb-2" id="selectedSerialsContainer">
+                                <span class="text-muted small">Select serials above to add them to this rental.</span>
+                            </div>
+                            <input type="hidden" name="selected_serials" id="selectedSerialsInput" value="">
+                            <input type="hidden" name="serial_rental_data" id="serialRentalDataInput" value="">
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% else %}
+                    <div class="alert alert-info mb-2">There are no tools in stock yet. Add tools in Inventory before creating a rental.</div>
+                    <a href="{{ url_for('hdc_tool_rental_inventory') }}" class="btn btn-outline-primary"><i class="fas fa-warehouse me-1" aria-hidden="true"></i>Open Inventory</a>
+                    {% endif %}
+                </div>
+
+                <div class="col-12 d-none" id="transferToolsPanel" data-txn-modes="transfer">
+                    <input type="hidden" name="transfer_selection_enabled" value="1">
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                        <div>
+                            <label class="form-label fw-semibold mb-0">Tools available at the selected holders</label>
+                            <small id="transferToolsSummary" class="text-muted d-block">Select a site/location or find a tool above to see current holdings.</small>
+                        </div>
+                        <label class="form-check d-flex align-items-center gap-2 mb-0">
+                            <input type="checkbox" class="form-check-input mt-0" id="selectAllTransferTools" onchange="toggleAllTransferTools(this.checked)">
+                            <span class="form-check-label">Select all tools</span>
+                        </label>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small mb-1" for="transferToolSearchInput">Find a tool among the ticked holders</label>
+                            <input type="text" id="transferToolSearchInput" class="form-control"
+                                   placeholder="Search available tool names or codes…" autocomplete="off"
+                                   role="combobox" aria-expanded="false" aria-autocomplete="list"
+                                   data-hdc-combo="transferToolSearchSelect" data-hdc-combo-strict="true" data-hdc-combo-manual="true">
+                            <select id="transferToolSearchSelect" class="form-select d-none"
+                                    data-hdc-combo-source><option value=""></option></select>
+                            <small class="text-muted">Choose a suggestion to tick its row; checkboxes allow multiple tools.</small>
+                        </div>
+                    </div>
+                    <div id="transferToolsList" class="transfer-tools-list border rounded p-2">
+                        <div class="small text-muted">Select a From site/location above to see the tools of each holder there.</div>
+                    </div>
+                    <small id="transferBillingHint" class="text-muted d-block mt-2"></small>
+                    <div id="transferToolsError" class="small text-danger d-none mt-2" role="alert">Select at least one tool to transfer.</div>
+                </div>
+
+                <div class="col-12" data-txn-modes="new_rental transfer">
+                    <h6 class="txn-step-heading mb-2"><i class="fas fa-user-check me-1" aria-hidden="true"></i>3 · To — who receives the tools?</h6>
+                </div>
+                <div class="col-md-6" id="renterTypeField" data-txn-modes="new_rental transfer">
+                    <label class="form-label" id="whoLabel">Who is renting?</label>
+                    <select name="renter_type" id="renterType" class="form-select" required onchange="toggleRenter()">
+                        <option value="internal" {% if is_edit and edit_rental.renter_type == 'internal' %}selected{% endif %}>Our site</option>
+                        <option value="external" {% if is_edit and edit_rental.renter_type == 'external' %}selected{% endif %}>Outside customer</option>
+                    </select>
+                </div>
+
+                <div class="col-12{% if is_edit and edit_rental.renter_type == 'external' %} d-none{% endif %}" id="internalFields" data-txn-modes="new_rental transfer">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            {{ combo_select('project_id', 'rentalProjectSelect', project_options,
+                               label='Site / project', label_id='projectLabel',
+                               placeholder='Search site, project code, or client…',
+                               max_items=80,
+                               selected=edit_rental.project_id if is_edit else '') }}
+                        </div>
+                        <div class="col-md-6">
+                            {# Stages are offered for the chosen site / project only. #}
+                            {{ combo_select('stage_id', 'rentalStageSelect', stage_options,
+                               label='Stage (optional)', label_id='stageLabel',
+                               placeholder='Search a stage…', max_items=80,
+                               depends_on='rentalProjectSelect', depends_key='project-id',
+                               depends_wait='Choose the site / project first', depends_none='No stages on this site yet',
+                               selected=(edit_rental.stage_id or '') if is_edit else '') }}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12{% if not is_edit or edit_rental.renter_type != 'external' %} d-none{% endif %}" id="externalFields" data-txn-modes="new_rental transfer">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            {{ combo_field('customer_name', 'rentalCustomerName',
+                               known_customers, label='Customer name',
+                               placeholder='Search or type a customer…',
+                               hint='Choose an existing customer or type a new name.',
+                               max_items=60,
+                               value=edit_rental.customer_name if is_edit else '') }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Phone</label>
+                            <input type="text" name="customer_phone" class="form-control" placeholder="03xx-xxxxxxx" value="{{ edit_rental.customer_phone if is_edit else '' }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Address (optional)</label>
+                            <input type="text" name="customer_address" class="form-control" placeholder="Customer address" value="{{ edit_rental.customer_address if is_edit else '' }}">
+                        </div>
+                    </div>
+                </div>
+
+                {# ── Return tools / Rent payment: one panel per transaction, shown by
+                   data-txn-modes. Field names match the endpoints they post to
+                   (hdc_tool_rental_return / hdc_tool_rental_payment), so nothing
+                   is re-implemented here. Each rental picker lists only rentals
+                   that qualify for that transaction (see tool_txn_types). #}
+                <div class="col-12 d-none" id="rentalTxnPanel" data-txn-modes="return payment">
+                    <div class="border rounded p-3" data-txn-modes="return">
+                        <h6 class="mb-3"><i class="fas fa-rotate-left me-1" aria-hidden="true"></i>Return tools from a rental</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                {{ combo_select('rental_id', 'returnRentalSelect', return_rental_options,
+                                   label='Rental', placeholder='Search rental code, site or customer…',
+                                   required=true, max_items=60, empty_text='No rentals have tools still out.',
+                                   hint='Only rentals with tools still out are listed.') }}
+                                <small id="returnRentalInfo" class="text-muted d-block mt-1"></small>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Return date</label>
+                                <input type="date" name="return_date" value="{{ today }}" class="form-control">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">How much came back?</label>
+                                <select name="return_condition" class="form-select">
+                                    <option value="partial">Quantities below</option>
+                                    <option value="full">Everything still out</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Tools to take back</label>
+                                <div id="returnItemRows"><div class="small text-muted">Choose a rental to see the tools still out.</div></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Rent settlement</label>
+                                <select name="payment_condition" class="form-select">
+                                    <option value="partial">Part payment now</option>
+                                    <option value="full">Full payment now</option>
+                                    <option value="credit">Credit — pay later</option>
+                                    <option value="no_payment">No payment (contract included)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Amount received now (PKR)</label>
+                                <input type="number" name="amount_paid" class="form-control" min="0" step="0.01" placeholder="0">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Waive off (optional, PKR)</label>
+                                <input type="number" name="discount_amount" class="form-control" min="0" step="0.01" placeholder="0">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Payment mode</label>
+                                <select name="payment_mode" class="form-select">
+                                    <option value="cash">Cash</option>
+                                    <option value="bank">Bank</option>
+                                    <option value="jazzcash">JazzCash / Easypaisa</option>
+                                    <option value="online">Online Transfer</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                {{ combo_select('received_to_account_id', 'recvAccReturnTxn', receiving_account_options,
+                                   label='Receiving account (cash / bank)', placeholder='Type to search account…',
+                                   max_items=40, hint='Used when money is received now.') }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Payment reference (optional)</label>
+                                <input type="text" name="payment_reference" class="form-control" placeholder="Ref / transaction ID">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Waive-off reason</label>
+                                <select name="discount_reason" class="form-select">
+                                    {% for value, label in discount_reason_options %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Notes (optional)</label>
+                                <input type="text" name="notes" class="form-control" placeholder="Damage, credit reason…">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border rounded p-3 mt-3" data-txn-modes="payment">
+                        <h6 class="mb-3"><i class="fas fa-money-bill me-1" aria-hidden="true"></i>Receive rent payment</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                {{ combo_select('rental_id', 'paymentRentalSelect', payment_rental_options,
+                                   label='Rental', placeholder='Search rental code, site or customer…',
+                                   required=true, max_items=60, empty_text='No rentals have rent still due.',
+                                   hint='Only rentals with rent still due are listed.') }}
+                                <small id="paymentRentalInfo" class="text-muted d-block mt-1"></small>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Payment date</label>
+                                <input type="date" name="payment_date" value="{{ today }}" class="form-control">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Amount received (PKR) *</label>
+                                <input type="number" name="amount" class="form-control" min="0.01" step="0.01" placeholder="0">
+                            </div>
+                            <div class="col-md-6">
+                                {{ combo_select('received_to_account_id', 'recvAccPaymentTxn', receiving_account_options,
+                                   label='Receiving account (cash / bank)', placeholder='Type to search account…',
+                                   max_items=40, hint='Where the money is received.') }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Payment mode</label>
+                                <select name="payment_mode" class="form-select">
+                                    <option value="cash">Cash</option>
+                                    <option value="bank">Bank</option>
+                                    <option value="jazzcash">JazzCash / Easypaisa</option>
+                                    <option value="online">Online Transfer</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Reference (optional)</label>
+                                <input type="text" name="reference" class="form-control" placeholder="Txn ID">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Waive off (optional, PKR)</label>
+                                <input type="number" name="discount" class="form-control" min="0" step="0.01" placeholder="0">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Waive-off reason</label>
+                                <select name="discount_reason" class="form-select">
+                                    {% for value, label in discount_reason_options %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Notes (optional)</label>
+                                <input type="text" name="notes" class="form-control" placeholder="Partial payment, credit clear…">
+                            </div>
+                            <div class="col-12">
+                                <small id="paymentPendingInfo" class="text-muted"></small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 · rent type & terms, then 5 · settling a transfer -->
+                <div class="col-12" id="otherSettings" data-txn-modes="new_rental transfer">
+                    <div class="border rounded p-3">
+                        <h6 class="mb-3"><i class="fas fa-file-invoice-dollar me-1" aria-hidden="true"></i>4 · Rent type &amp; terms</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6" id="billingField" data-txn-modes="new_rental transfer">
+                                <label class="form-label" id="billingLabel">How should rent be charged?</label>
+                                <select name="billing_type" id="billingType" class="form-select" required onchange="syncBilling()">
+                                    <option value="fixed_fee" {% if is_edit and edit_rental.billing_type == 'fixed_fee' %}selected{% endif %}>One rental fee</option>
+                                    <option value="per_day" {% if is_edit and edit_rental.billing_type == 'per_day' %}selected{% endif %}>Per day</option>
+                                    {% if is_edit and edit_rental.billing_type == 'per_hour' %}
+                                    <option value="per_hour" selected>Per hour</option>
+                                    {% endif %}
+                                    <option value="no_charge" {% if is_edit and edit_rental.billing_type == 'no_charge' %}selected{% endif %}>No charge (included in contract)</option>
+                                </select>
+                                <small id="billingSelectionHint" class="text-muted d-block"></small>
+                            </div>
+                            <div class="col-md-6" data-txn-modes="new_rental transfer">
+                                <label class="form-label" id="dateLabel">Rental date</label>
+                                <input type="date" name="rental_date" value="{% if is_edit %}{{ edit_rental.rental_date.isoformat() }}{% else %}{{ today }}{% endif %}" class="form-control" required>
+                            </div>
+                            <div class="col-md-6" data-txn-modes="new_rental transfer">
+                                <label class="form-label">Expected return date (optional)</label>
+                                <input type="date" name="expected_return_date" value="{% if is_edit and edit_rental.expected_return_date %}{{ edit_rental.expected_return_date.isoformat() }}{% endif %}" class="form-control">
+                            </div>
+                            <div class="col-12" data-txn-modes="new_rental transfer">
+                                <label class="form-label">Notes or agreement details (optional)</label>
+                                <textarea name="notes" class="form-control" rows="2" placeholder="Add any rental terms or agreement reference">{% if is_edit %}{{ edit_rental.notes or '' }}{% endif %}</textarea>
+                            </div>
+
+                            <div class="col-12 d-none" id="transferSettlementFields" data-txn-modes="transfer">
+                                <div class="border rounded p-3">
+                                    <h6 class="mb-3"><i class="fas fa-scale-balanced me-1" aria-hidden="true"></i>5 · Settle the previous holder's rent</h6>
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">Settlement choice</label>
+                                            <select name="settle_choice" id="settleChoice" class="form-select" required onchange="toggleSettle()">
+                                                <option value="pay_now">Pay now — collect &amp; mark completed</option>
+                                                <option value="add_credit">Add to credit — collect later</option>
+                                            </select>
+                                            <small class="text-muted d-block">This settles the previous holder's rent due up to the transfer date.</small>
+                                        </div>
+                                        <div class="col-md-6" id="payNowFields">
+                                            {{ combo_select('received_to_account_id', 'recvAccount', receiving_account_options,
+                                               label='Receive rent into',
+                                               placeholder='Company cash (default)',
+                                               hint='Cash/Bank account that receives the previous holder’s rent.',
+                                               max_items=40) }}
+                                        </div>
+                                        <div class="col-md-6" id="payNowMode">
+                                            <label class="form-label">Payment mode</label>
+                                            <select name="payment_mode" class="form-select">
+                                                <option value="cash">Cash</option>
+                                                <option value="bank">Bank</option>
+                                                <option value="online">Online</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6" id="payNowRef">
+                                            <label class="form-label">Reference (optional)</label>
+                                            <input type="text" name="payment_reference" class="form-control" placeholder="Slip / cheque no.">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- submit -->
+                <!-- submit — always present: a return or a payment needs it even
+                     when the store is empty, and the row is mode-gated anyway -->
+                <div class="col-12" id="rentalSubmitRow" data-txn-modes="new_rental transfer return payment">
+                    <button type="submit" id="rentalSubmitButton" class="btn {% if is_edit %}btn-primary{% else %}btn-success{% endif %}"><i class="fas fa-check me-1" aria-hidden="true"></i><span>{% if is_edit %}Save Changes{% else %}Create Rental{% endif %}</span></button>
+                    <a href="{% if is_edit %}{{ url_for('hdc_tool_rental_detail', rental_id=edit_rental.id) }}{% else %}{{ url_for('hdc_tool_rental') }}{% endif %}" class="btn btn-outline-secondary ms-1">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{# ── Rentals made here, *below* the form ───────────────────────────────────
+   Newest first, so the rental the operator just created is the top row and
+   tinted with a "New" tag.  The full searchable list stays on the Rentals hub.
+   The edit page keeps the focus on the one rental being edited. #}
+{% if not is_edit %}
+<div class="card hdc-card" id="recentRentals">
+    <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fas fa-list-check me-2" aria-hidden="true"></i>Rentals</span>
+        <span class="small text-muted">Newest first — open one to record a return, payment, or move.</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Rental</th>
+                    <th>Site or customer</th>
+                    <th>Charge</th>
+                    <th>Rent still due</th>
+                    <th>Tools to return</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in recent_rentals %}
+                {% set is_new = created_rental and r.id == created_rental.id %}
+                <tr class="tool-rental-row{% if is_new %} is-new{% endif %}">
+                    <td>
+                        <a href="{{ url_for('hdc_tool_rental_detail', rental_id=r.id) }}" class="fw-semibold">{{ r.rental_code }}</a>
+                        {% if is_new %}<span class="badge bg-success ms-1">New</span>{% endif %}
+                        <div class="small text-muted">{{ r.rental_date }}{% if r.expected_return_date %} · Return by {{ r.expected_return_date }}{% endif %}</div>
+                    </td>
+                    <td>
+                        {% if r.renter_type=='internal' %}
+                            <strong>{{ r.project.name if r.project else 'Our site' }}</strong>
+                            {% if r.stage %}<div class="small text-muted">{{ r.stage.name }}</div>{% endif %}
+                        {% else %}
+                            <strong>{{ r.customer_name or 'Outside customer' }}</strong>
+                            {% if r.customer_phone %}<div class="small text-muted">{{ r.customer_phone }}</div>{% endif %}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if r.billing_type=='no_charge' %}<span class="badge bg-secondary">No charge</span>
+                        {% elif r.billing_type=='per_day' %}<span class="badge bg-info text-dark">Per day</span>
+                        {% elif r.billing_type=='per_hour' %}<span class="badge bg-info text-dark">Per hour</span>
+                        {% else %}<span class="badge bg-light text-dark border">One-time fee</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if r.billing_type=='no_charge' %}
+                            <span class="text-muted">—</span>
+                        {% elif r.total_pending_amount > 0 %}
+                            <strong class="text-danger">{{ "{:,.0f}".format(r.total_pending_amount) }} PKR</strong>
+                        {% else %}
+                            <span class="badge bg-success">Paid</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if r.total_pending_tools > 0 %}
+                            <span class="badge bg-warning text-dark">{{ "%.0f"|format(r.total_pending_tools) }} still out</span>
+                        {% else %}
+                            <span class="badge bg-success">All returned</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if r.status=='overdue' %}<span class="badge bg-danger">Overdue</span>
+                        {% elif r.status=='partially_returned' %}<span class="badge bg-warning text-dark">Partly returned</span>
+                        {% elif r.status=='closed' %}<span class="badge bg-success">Closed</span>
+                        {% elif r.status=='returned' %}<span class="badge bg-secondary">Returned</span>
+                        {% else %}<span class="badge bg-primary">In use</span>{% endif %}
+                        {% if r.payment_status=='partial' %}<div class="mt-1"><span class="badge bg-warning text-dark">Partly paid</span></div>
+                        {% elif r.payment_status=='credit' %}<div class="mt-1"><span class="badge bg-danger">On credit</span></div>
+                        {% elif r.payment_status=='paid' %}<div class="mt-1"><span class="badge bg-success">Paid</span></div>
+                        {% elif r.payment_status=='no_charge' %}<div class="mt-1"><span class="badge bg-secondary">No charge</span></div>{% endif %}
+                    </td>
+                    <td class="text-nowrap">
+                        {% if not r.is_void %}
+                        <a href="{{ url_for('hdc_tool_rental_edit', rental_id=r.id) }}" class="btn btn-sm btn-outline-secondary" aria-label="Edit rental {{ r.rental_code }}" title="Edit on the same form that created it"><i class="fas fa-pen"></i></a>
+                        {% endif %}
+                        <a href="{{ url_for('hdc_tool_rental_detail', rental_id=r.id) }}" class="btn btn-sm btn-outline-primary" aria-label="Open rental {{ r.rental_code }}">Open</a>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">
+                    No rentals yet — create your first one with the form above.
+                </td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if recent_rentals %}
+    <div class="card-footer small text-muted d-flex justify-content-between flex-wrap gap-2">
+        <span>Showing the {{ recent_rentals|length }} most recent rental{{ '' if recent_rentals|length == 1 else 's' }}.</span>
+        <a href="{{ url_for('hdc_tool_rental') }}">Open the full Rentals list <i class="fas fa-arrow-right fa-xs" aria-hidden="true"></i></a>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Edit mode reuses this very page: the form posts to the update endpoint and
+// keeps its saved values, so the script must not re-point the form at the
+// create endpoint or overwrite the edit wording. ``EDIT_RENTAL_ID`` is that
+// switch (0 = creating a new rental).
+const EDIT_RENTAL_ID = {% if is_edit %}{{ edit_rental.id }}{% else %}0{% endif %};
+const IS_EDIT = EDIT_RENTAL_ID > 0;
+
+// The stage list follows the chosen site through the combo_select
+// depends_on contract (core/combo.js) — no page code needed here.
+
+function setPanelControlsEnabled(panel, enabled){
+    if(!panel) return;
+    panel.querySelectorAll('input, select, textarea').forEach(function(control){
+        control.disabled = !enabled;
+    });
+}
+
+// ── Destination: site fields XOR customer fields ──────────────────────────
+function toggleRenter(){
+    const type = document.getElementById('renterType');
+    const intF = document.getElementById('internalFields');
+    const extF = document.getElementById('externalFields');
+    if(!type || !intF || !extF) return;
+    const internal = type.value === 'internal';
+    const transfer = document.getElementById('txnType')?.value === 'transfer';
+    intF.classList.toggle('d-none', !internal);
+    extF.classList.toggle('d-none', internal);
+
+    // Hidden controls must not block submit. The server still enforces the
+    // appropriate destination fields for the selected renter type.
+    const project = document.getElementById('rentalProjectSelect');
+    if(project) project.required = internal;
+    const customer = document.getElementById('rentalCustomerName');
+    if(customer) customer.required = !internal;
+
+    const whoLabel = document.getElementById('whoLabel');
+    if(whoLabel) whoLabel.textContent = transfer ? 'To — who will receive the tools?' : 'Who is renting?';
+    const projectLabel = document.getElementById('projectLabel');
+    if(projectLabel) projectLabel.textContent = transfer ? 'To site / project' : 'Site / project';
+    const stageLabel = document.getElementById('stageLabel');
+    if(stageLabel) stageLabel.textContent = transfer ? 'To stage (optional)' : 'Stage (optional)';
+    const customerLabel = document.querySelector('label[for="rentalCustomerNameInput"]');
+    if(customerLabel) customerLabel.textContent = transfer ? 'To customer name' : 'Customer name';
+}
+
+// ── Transaction registry (one table drives the dropdown, headings and endpoints)
+const NEW_RENTAL_TXN_TYPES = {{ txn_types | tojson }};
+
+function currentTxnMode(){
+    return document.getElementById('txnType')?.value || 'new_rental';
+}
+
+function txnEntry(key){
+    return (NEW_RENTAL_TXN_TYPES || []).find(function(t){ return t.key === key; }) || null;
+}
+
+// Show every [data-txn-modes] block that belongs to the current transaction
+// and hide (and disable) the rest, so hidden fields can never block or leak
+// into a submit. Blocks hidden here are tagged so they can be restored.
+function applyTxnModes(){
+    const mode = currentTxnMode();
+    document.querySelectorAll('[data-txn-modes]').forEach(function(el){
+        const modes = (el.dataset.txnModes || '').split(/\s+/);
+        if(!modes.includes(mode)){
+            el.classList.add('d-none');
+            el.dataset.txnHidden = '1';
+            setPanelControlsEnabled(el, false);
+        } else if(el.dataset.txnHidden === '1'){
+            el.classList.remove('d-none');
+            delete el.dataset.txnHidden;
+            setPanelControlsEnabled(el, true);
+        }
+    });
+}
+
+const TRANSFER_SOURCES = {{ transfer_sources | tojson }};
+const TRANSFER_LOCATIONS = {{ transfer_locations | tojson }};
+const IN_STORE_TOOLS = {{ (in_store_tools_json or []) | tojson }};
+const IN_STORE_TOOLS_BY_ID = new Map((IN_STORE_TOOLS || []).map(function(t){ return [String(t.id), t]; }));
+
+function transferMode(){
+    return document.getElementById('txnType')?.value === 'transfer';
+}
+
+function transferCombo(selectId, inputId){
+    return {
+        select: document.getElementById(selectId),
+        input: document.getElementById(inputId)
+    };
+}
+
+function clearTransferCombo(selectId, inputId){
+    const combo = transferCombo(selectId, inputId);
+    if(combo.select) combo.select.value = '';
+    if(combo.input) combo.input.value = '';
+}
+
+function clearTransferSourceSelection(){
+    const list = document.getElementById('transferHoldersList');
+    if(list){
+        list.replaceChildren();
+        delete list.dataset.locationKey;
+    }
+    updateSelectAllTransferHolders();
+}
+
+function filterTransferLocations(){
+    const mode = document.getElementById('transferSearchMode')?.value || 'site';
+    const toolId = document.getElementById('transferFindTool')?.value || '';
+    const siteCombo = transferCombo('transferFromSite', 'transferFromSiteInput');
+    if(!siteCombo.select) return;
+
+    const visibleLocations = TRANSFER_LOCATIONS.filter(function(location){
+        return mode !== 'tool' || !toolId ||
+            (location.tool_ids || []).some(function(id){ return String(id) === String(toolId); });
+    });
+    const visibleKeys = new Set(visibleLocations.map(function(location){ return String(location.key); }));
+    const locationsByKey = new Map(visibleLocations.map(function(location){
+        return [String(location.key), location];
+    }));
+    Array.from(siteCombo.select.options).forEach(function(option){
+        if(!option.value) return;
+        const location = locationsByKey.get(String(option.value));
+        option.hidden = !location;
+        if(!location) return;
+        const quantity = mode === 'tool' && toolId
+            ? (location.tool_qtys || {})[String(toolId)]
+            : location.pending;
+        const qualifier = mode === 'tool' && toolId
+            ? ' of this tool out' : ' tools available';
+        option.textContent = location.label + ' (' + quantity + qualifier + ')';
+    });
+    if(siteCombo.select.value && !visibleKeys.has(String(siteCombo.select.value))){
+        clearTransferCombo('transferFromSite', 'transferFromSiteInput');
+    }
+}
+
+// ── From holders: every rental holding tools at the chosen site ───────────
+// A site can hold tools under more than one active rental. All of that site's
+// holders are listed with a checkbox each (+ "Select all"), so tools from
+// several rentals can move together in one transfer.
+function transferLocationKey(){
+    return document.getElementById('transferFromSite')?.value || '';
+}
+
+function transferSourcesAt(locationKey){
+    return TRANSFER_SOURCES.filter(function(source){
+        return String(source.location_key) === String(locationKey);
+    });
+}
+
+function transferHolderCheckboxes(){
+    return Array.from(document.querySelectorAll('.transfer-holder-checkbox'));
+}
+
+function selectedTransferSources(){
+    const ticked = new Set(transferHolderCheckboxes()
+        .filter(function(box){ return box.checked; })
+        .map(function(box){ return String(box.value); }));
+    return transferSourcesAt(transferLocationKey()).filter(function(source){
+        return ticked.has(String(source.key));
+    });
+}
+
+function updateSelectAllTransferHolders(){
+    const selectAll = document.getElementById('selectAllTransferHolders');
+    if(!selectAll) return;
+    const boxes = transferHolderCheckboxes();
+    const ticked = boxes.filter(function(box){ return box.checked; }).length;
+    selectAll.disabled = !transferMode() || boxes.length === 0;
+    selectAll.checked = boxes.length > 0 && ticked === boxes.length;
+    selectAll.indeterminate = ticked > 0 && ticked < boxes.length;
+}
+
+function toggleAllTransferHolders(checked){
+    transferHolderCheckboxes().forEach(function(box){ box.checked = !!checked; });
+    document.getElementById('transferToolsError')?.classList.add('d-none');
+    updateSelectAllTransferHolders();
+    renderSourceTools();
+}
+
+function createTransferHolderRow(source, ticked){
+    const row = document.createElement('label');
+    row.className = 'form-check d-flex align-items-start gap-2 mb-0 py-1 transfer-holder-row';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.name = 'source_rental_id[]';
+    box.value = String(source.key);
+    box.className = 'form-check-input mt-1 transfer-holder-checkbox';
+    box.checked = !!ticked;
+    box.addEventListener('change', function(){
+        document.getElementById('transferToolsError')?.classList.add('d-none');
+        updateSelectAllTransferHolders();
+        renderSourceTools();
+    });
+    const detail = document.createElement('span');
+    const title = document.createElement('span');
+    title.className = 'fw-semibold';
+    title.textContent = source.code || ('Rental #' + source.id);
+    const sub = document.createElement('small');
+    sub.className = 'text-muted d-block';
+    const lines = (source.lines || []).length;
+    sub.textContent = (source.holder || '') + ' — ' + formatTransferQty(source.pending) +
+        ' tools out' + (lines ? ' in ' + lines + (lines === 1 ? ' line' : ' lines') : '');
+    detail.appendChild(title);
+    detail.appendChild(sub);
+    row.appendChild(box);
+    row.appendChild(detail);
+    return row;
+}
+
+function formatTransferQty(value){
+    const qty = parseFloat(value);
+    if(isNaN(qty)) return '0';
+    return String(Math.round(qty * 1000) / 1000);
+}
+
+// Renders every holder of the chosen From site. Ticking a holder lists its
+// tools below; a newly chosen site starts with all of its holders ticked, so
+// the operator sees everything that can move and unticks what should stay.
+function renderTransferHolders(){
+    const panel = document.getElementById('transferSourceRentalField');
+    const list = document.getElementById('transferHoldersList');
+    const summary = document.getElementById('transferHoldersSummary');
+    if(!panel || !list) return;
+    const locationKey = transferLocationKey();
+    const sources = transferSourcesAt(locationKey);
+    const active = transferMode() && !!locationKey && sources.length > 0;
+    panel.classList.toggle('d-none', !active);
+    if(!active){
+        list.replaceChildren();
+        delete list.dataset.locationKey;
+        if(summary) summary.textContent = '';
+        updateSelectAllTransferHolders();
+        return;
+    }
+    // Keep the operator's ticks when the same site re-renders (for example
+    // after the tool-first search narrows the location list).
+    const sameSite = list.dataset.locationKey === String(locationKey);
+    const stillTicked = sameSite
+        ? new Set(transferHolderCheckboxes().filter(function(box){ return box.checked; })
+              .map(function(box){ return String(box.value); }))
+        : null;
+    list.dataset.locationKey = String(locationKey);
+    list.replaceChildren();
+    sources.forEach(function(source){
+        const ticked = stillTicked ? stillTicked.has(String(source.key)) : true;
+        list.appendChild(createTransferHolderRow(source, ticked));
+    });
+    if(summary){
+        summary.textContent = sources.length === 1
+            ? '1 rental holds tools at this location — untick it to leave them out.'
+            : sources.length + ' rentals hold tools at this location. Tick the holders to transfer from, then pick the tools below.';
+    }
+    updateSelectAllTransferHolders();
+}
+
+function syncTransferSearchMode(reset){
+    const modeSelect = document.getElementById('transferSearchMode');
+    const mode = modeSelect?.value || 'site';
+    const active = transferMode();
+    const siteField = document.getElementById('transferFromSiteField');
+    const toolField = document.getElementById('transferFindToolField');
+    const siteCombo = transferCombo('transferFromSite', 'transferFromSiteInput');
+    const toolCombo = transferCombo('transferFindTool', 'transferFindToolInput');
+
+    if(reset){
+        clearTransferCombo('transferFromSite', 'transferFromSiteInput');
+        clearTransferCombo('transferFindTool', 'transferFindToolInput');
+        clearTransferSourceSelection();
+    }
+    const hasTool = !!(toolCombo.select && toolCombo.select.value);
+    const showTool = active && mode === 'tool';
+    const showSite = active && (mode === 'site' || hasTool);
+    siteField?.classList.toggle('d-none', !showSite);
+    toolField?.classList.toggle('d-none', !showTool);
+    setPanelControlsEnabled(siteField, showSite);
+    setPanelControlsEnabled(toolField, showTool);
+    if(siteCombo.select) siteCombo.select.required = showSite;
+    if(toolCombo.select) toolCombo.select.required = showTool;
+    if(siteCombo.input) siteCombo.input.disabled = !showSite;
+    if(toolCombo.input) toolCombo.input.disabled = !showTool;
+
+    filterTransferLocations();
+    if(!showSite) clearTransferCombo('transferFromSite', 'transferFromSiteInput');
+    if(!showTool) clearTransferCombo('transferFindTool', 'transferFindToolInput');
+    renderTransferHolders();
+    renderSourceTools();
+}
+
+function updateSelectAllTransferTools(){
+    const selectAll = document.getElementById('selectAllTransferTools');
+    if(!selectAll) return;
+    const checkboxes = Array.from(document.querySelectorAll('.transfer-item-checkbox'));
+    const selected = checkboxes.filter(function(box){ return box.checked; }).length;
+    selectAll.disabled = !transferMode() || checkboxes.length === 0;
+    selectAll.checked = checkboxes.length > 0 && selected === checkboxes.length;
+    selectAll.indeterminate = selected > 0 && selected < checkboxes.length;
+}
+
+function toggleAllTransferTools(checked){
+    document.querySelectorAll('.transfer-item-checkbox').forEach(function(box){
+        box.checked = !!checked;
+    });
+    document.getElementById('transferToolsError')?.classList.add('d-none');
+    updateSelectAllTransferTools();
+}
+
+function syncTransferToolSearch(entries){
+    const input = document.getElementById('transferToolSearchInput');
+    const select = document.getElementById('transferToolSearchSelect');
+    if(!select) return;
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = '';
+    select.replaceChildren(placeholder);
+    (entries || []).forEach(function(entry){
+        const line = entry.line || entry;
+        const source = entry.source || null;
+        const option = document.createElement('option');
+        option.value = String(line.item_id);
+        const name = line.name || ('Tool #' + line.tool_id);
+        const code = line.code ? ' (' + line.code + ')' : '';
+        const qty = line.qty == null ? '' : ' — ' + formatTransferQty(line.qty) + ' ' + (line.unit || '') + ' available';
+        const holder = source ? ' · ' + (source.code || '') + ' (' + (source.holder || '') + ')' : '';
+        option.textContent = name + code + qty + holder;
+        select.appendChild(option);
+    });
+    select.value = '';
+    if(input) input.value = '';
+}
+
+function wireTransferToolSearch(){
+    const input = document.getElementById('transferToolSearchInput');
+    const select = document.getElementById('transferToolSearchSelect');
+    if(!input || !select || !window.HDCComboList || input.__hdcCombo) return;
+    input.__hdcCombo = window.HDCComboList.attach(input, select, {
+        strict: true,
+        maxItems: 80,
+        emptyText: 'No tools available at this From location.'
+    });
+    input.addEventListener('focus', function(){
+        // After one item is selected, focusing again opens the complete list
+        // so the next multi-select choice is just as easy to find.
+        if(!select.value) return;
+        select.value = '';
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    select.addEventListener('change', function(){
+        if(!select.value) return;
+        const checkbox = Array.from(document.querySelectorAll('.transfer-item-checkbox'))
+            .find(function(box){ return box.value === select.value; });
+        if(!checkbox) return;
+        checkbox.checked = true;
+        checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+}
+
+function appendTransferToolsPlaceholder(list, text){
+    const empty = document.createElement('div');
+    empty.className = 'small text-muted';
+    empty.textContent = text;
+    list.appendChild(empty);
+}
+
+function transferDefaultRate(sourceRate, dailyRate, billingType){
+    const source = parseFloat(sourceRate || '0') || 0;
+    const daily = parseFloat(dailyRate || '0') || 0;
+    if(billingType === 'per_day' || billingType === 'per_hour') return daily || source;
+    return source || daily;
+}
+
+function createTransferToolRow(line, initiallySelected, source){
+    const row = document.createElement('div');
+    row.className = 'row g-2 align-items-center py-2 transfer-tool-row border-bottom';
+
+    const toolCell = document.createElement('div');
+    toolCell.className = 'col-md-8';
+    const label = document.createElement('label');
+    label.className = 'form-check d-flex align-items-start gap-2 mb-0';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.name = 'transfer_item_id[]';
+    checkbox.value = String(line.item_id);
+    checkbox.id = 'transferItem' + String(line.item_id);
+    checkbox.className = 'form-check-input mt-1 transfer-item-checkbox';
+    checkbox.disabled = !transferMode();
+    checkbox.checked = !!initiallySelected;
+
+    const detail = document.createElement('span');
+    const title = document.createElement('span');
+    title.className = 'fw-semibold';
+    title.textContent = line.name || ('Tool #' + line.tool_id);
+    if(line.code){
+        const code = document.createElement('span');
+        code.className = 'badge bg-secondary ms-1';
+        code.textContent = line.code;
+        title.appendChild(code);
+    }
+    const qty = document.createElement('small');
+    qty.className = 'text-muted d-block';
+    qty.textContent = 'Available to transfer: ' + formatTransferQty(line.qty) + ' ' + (line.unit || '');
+    detail.appendChild(title);
+    detail.appendChild(qty);
+    if(source){
+        // The same tool can sit at one site under two rentals, so every row
+        // names the holder it would leave.
+        const holder = document.createElement('small');
+        holder.className = 'text-muted d-block';
+        holder.textContent = 'From ' + (source.code || 'rental') + ' — ' + (source.holder || '');
+        detail.appendChild(holder);
+    }
+    label.appendChild(checkbox);
+    label.appendChild(detail);
+    toolCell.appendChild(label);
+
+    // Out-of-store Tool No / Serial Marking selector for this transfer line
+    const lineSerials = line.serials || [];
+    const qtyHidden = document.createElement('input');
+    qtyHidden.type = 'hidden';
+    qtyHidden.name = 'transfer_qty_' + String(line.item_id);
+    qtyHidden.value = String(line.qty || 0);
+    qtyHidden.disabled = !transferMode();
+    toolCell.appendChild(qtyHidden);
+
+    let serialBoxes = [];
+    if(lineSerials.length > 0){
+        const serialWrap = document.createElement('div');
+        serialWrap.className = 'ms-4 mt-2 p-2 border rounded bg-light-subtle';
+        const serialHeader = document.createElement('div');
+        serialHeader.className = 'small fw-semibold text-warning-emphasis mb-1';
+        serialHeader.innerHTML = '<i class="fas fa-hashtag me-1"></i>Select Out-of-Store Tool No / Serial Marking(s) to transfer:';
+        serialWrap.appendChild(serialHeader);
+
+        const badgesDiv = document.createElement('div');
+        badgesDiv.className = 'd-flex flex-wrap gap-1';
+        lineSerials.forEach(function(sObj){
+            const sLabel = document.createElement('label');
+            sLabel.className = 'badge border d-inline-flex align-items-center gap-1 py-1 px-2 cursor-pointer ' +
+                (checkbox.checked ? 'bg-warning text-dark border-warning' : 'bg-white text-dark');
+            sLabel.style.cursor = 'pointer';
+            const sBox = document.createElement('input');
+            sBox.type = 'checkbox';
+            sBox.name = 'transfer_serial_ids_' + String(line.item_id) + '[]';
+            sBox.value = String(sObj.id);
+            sBox.className = 'form-check-input mt-0 transfer-serial-checkbox';
+            sBox.disabled = !transferMode();
+            sBox.checked = !!checkbox.checked;
+            sBox.addEventListener('change', function(){
+                const checkedCount = serialBoxes.filter(function(b){ return b.checked; }).length;
+                sLabel.className = 'badge border d-inline-flex align-items-center gap-1 py-1 px-2 cursor-pointer ' +
+                    (sBox.checked ? 'bg-warning text-dark border-warning' : 'bg-white text-dark');
+                if(checkedCount > 0){
+                    checkbox.checked = true;
+                    qtyHidden.value = String(checkedCount);
+                } else {
+                    checkbox.checked = false;
+                    qtyHidden.value = String(line.qty || 0);
+                }
+                document.getElementById('transferToolsError')?.classList.add('d-none');
+                updateSelectAllTransferTools();
+            });
+            const sText = document.createElement('span');
+            sText.textContent = sObj.serial_number;
+            sLabel.appendChild(sBox);
+            sLabel.appendChild(sText);
+            badgesDiv.appendChild(sLabel);
+            serialBoxes.push(sBox);
+        });
+        serialWrap.appendChild(badgesDiv);
+        toolCell.appendChild(serialWrap);
+    }
+
+    checkbox.addEventListener('change', function(){
+        serialBoxes.forEach(function(sBox){
+            sBox.checked = checkbox.checked;
+            const sLabel = sBox.closest('label');
+            if(sLabel){
+                sLabel.className = 'badge border d-inline-flex align-items-center gap-1 py-1 px-2 cursor-pointer ' +
+                    (sBox.checked ? 'bg-warning text-dark border-warning' : 'bg-white text-dark');
+            }
+        });
+        if(serialBoxes.length > 0){
+            qtyHidden.value = checkbox.checked ? String(serialBoxes.length) : String(line.qty || 0);
+        }
+        document.getElementById('transferToolsError')?.classList.add('d-none');
+        updateSelectAllTransferTools();
+    });
+
+    const rateCell = document.createElement('div');
+    rateCell.className = 'col-md-4 transfer-rate-cell';
+    const rateLabel = document.createElement('label');
+    rateLabel.className = 'form-label small transfer-rate-label mb-1';
+    rateLabel.htmlFor = 'transferRate' + String(line.item_id);
+    rateLabel.textContent = 'Rent rate';
+    const rate = document.createElement('input');
+    rate.type = 'number';
+    rate.name = 'transfer_rate_' + String(line.item_id);
+    rate.id = 'transferRate' + String(line.item_id);
+    rate.className = 'form-control form-control-sm transfer-rate-input';
+    rate.min = '0';
+    rate.step = '0.01';
+    rate.dataset.sourceRate = line.rate == null ? '0' : String(line.rate);
+    rate.dataset.dailyRate = line.daily_rate == null ? rate.dataset.sourceRate : String(line.daily_rate);
+    rate.dataset.userEdited = 'false';
+    rate.value = transferDefaultRate(rate.dataset.sourceRate, rate.dataset.dailyRate,
+                                     document.getElementById('billingType')?.value);
+    rate.addEventListener('input', function(){ rate.dataset.userEdited = 'true'; });
+    rate.disabled = !transferMode() || document.getElementById('billingType')?.value === 'no_charge';
+    rateCell.appendChild(rateLabel);
+    rateCell.appendChild(rate);
+
+    row.appendChild(toolCell);
+    row.appendChild(rateCell);
+    return row;
+}
+
+function renderSourceTools(){
+    const list = document.getElementById('transferToolsList');
+    const summary = document.getElementById('transferToolsSummary');
+    const instructions = document.getElementById('transferSourceInstructions');
+    if(!list || !summary) return;
+
+    const mode = document.getElementById('transferSearchMode')?.value || 'site';
+    const locationKey = transferLocationKey();
+    const location = TRANSFER_LOCATIONS.find(function(item){
+        return String(item.key) === String(locationKey);
+    });
+    const sources = selectedTransferSources();
+    const entries = [];
+    sources.forEach(function(source){
+        (source.lines || []).forEach(function(line){
+            entries.push({line: line, source: source});
+        });
+    });
+    syncTransferToolSearch(entries);
+    list.replaceChildren();
+    document.getElementById('transferToolsError')?.classList.add('d-none');
+
+    if(!transferMode()){
+        if(instructions) instructions.textContent = 'Select a site/location to see its available tools.';
+        updateSelectAllTransferTools();
+        return;
+    }
+    if(!locationKey){
+        summary.textContent = 'Select a From site/location or find a tool above to see current holdings.';
+        appendTransferToolsPlaceholder(list,
+            'Tools appear here once you choose a From site/location, or a tool that is currently out.');
+        if(instructions){
+            instructions.textContent = mode === 'tool'
+                ? 'Choose a tool first. The next field will show only locations where it is currently out.'
+                : 'Select a site/location to see its holders and their tools.';
+        }
+        updateSelectAllTransferTools();
+        return;
+    }
+    if(!sources.length){
+        summary.textContent = 'No holder is ticked for this location yet.';
+        appendTransferToolsPlaceholder(list, 'Tick at least one holder above to list its tools.');
+        if(instructions) instructions.textContent = 'Tick the holder(s) above to list the tools they hold here.';
+        updateSelectAllTransferTools();
+        return;
+    }
+
+    const holderLabel = location ? location.label : 'this location';
+    const totalQty = sources.reduce(function(sum, source){
+        return sum + (parseFloat(source.pending) || 0);
+    }, 0);
+    summary.textContent = holderLabel + ' · ' + sources.length + ' holder' +
+        (sources.length === 1 ? '' : 's') + ' · ' + formatTransferQty(totalQty) + ' tools available';
+    if(instructions){
+        instructions.textContent = sources.length === 1
+            ? 'Tools at ' + holderLabel + ' are listed below. Tick the ones to transfer.'
+            : 'Tools at ' + holderLabel + ' from ' + sources.length +
+              ' holders are listed below. Tick any combination — they move together in one transfer.';
+    }
+
+    const toolId = mode === 'tool'
+        ? (document.getElementById('transferFindTool')?.value || '') : '';
+    entries.forEach(function(entry){
+        const preselected = !!toolId && String(entry.line.tool_id) === String(toolId);
+        list.appendChild(createTransferToolRow(entry.line, preselected, entry.source));
+    });
+    syncBilling();
+    updateSelectAllTransferTools();
+}
+function toggleSettle(){
+    const choice = document.getElementById('settleChoice');
+    if(!choice) return;
+    const transfer = transferMode();
+    const payNow = transfer && choice.value === 'pay_now';
+    ['payNowFields', 'payNowMode', 'payNowRef'].forEach(function(id){
+        const panel = document.getElementById(id);
+        if(!panel) return;
+        panel.classList.toggle('d-none', !payNow);
+        setPanelControlsEnabled(panel, payNow);
+    });
+}
+
+// ── Rent type controls only the rate inputs, never the tool selection ──────
+function syncBilling(){
+    const billing = document.getElementById('billingType');
+    if(!billing) return;
+    const transfer = transferMode();
+    const noCharge = billing.value === 'no_charge';
+    const billingLabel = document.getElementById('billingLabel');
+    if(billingLabel) billingLabel.textContent = transfer ? 'Rent type' : 'How should rent be charged?';
+
+    const labels = {
+        fixed_fee: transfer ? 'Fixed rent (one-time)' : 'One rental fee',
+        per_day: transfer ? 'Per-day rent' : 'Per day',
+        no_charge: transfer
+            ? 'Rent already fixed in contact / contract (no extra rent)'
+            : 'No charge (included in contract)'
+    };
+    Array.from(billing.options).forEach(function(option){
+        if(labels[option.value]) option.textContent = labels[option.value];
+    });
+
+    let rateLabel = 'Rent rate';
+    let newRentalHint = '';
+    let transferHint = '';
+    if(billing.value === 'fixed_fee'){
+        rateLabel = transfer ? 'Fixed rent per tool' : 'Rent rate (one-time fee)';
+        newRentalHint = 'One rental fee — the rate entered for each tool line is the full charge.';
+        transferHint = 'Enter a fixed rent amount for each checked tool. The full quantity shown for each checked line moves from this location.';
+    } else if(billing.value === 'per_day'){
+        rateLabel = transfer ? 'Rent per tool / day' : 'Rate per tool / day';
+        newRentalHint = 'Per day — enter the daily rent for each tool line.';
+        transferHint = 'Enter the daily rate for each checked tool. The full quantity shown for each checked line moves from this location.';
+    } else if(billing.value === 'per_hour'){
+        rateLabel = 'Rate per tool / hour';
+        newRentalHint = 'Per hour — enter the hourly rent for each tool line.';
+        transferHint = 'Enter the hourly rate for each checked tool.';
+    } else if(noCharge){
+        newRentalHint = 'Rent is already included in the contact/contract; no additional rent rate is needed.';
+        transferHint = 'Rent is already fixed in the contact/contract. Rate fields are hidden; you can still select which tools to transfer.';
+    }
+
+    // Keep new-rental rate[] controls enabled while visually hidden so their
+    // values stay aligned with tool_id[] and qty[] in the posted form.
+    document.querySelectorAll('.rental-rate-cell').forEach(function(cell){
+        cell.classList.toggle('d-none', noCharge);
+    });
+    document.querySelectorAll('.rental-rate-label').forEach(function(el){
+        el.textContent = rateLabel;
+    });
+    const newHint = document.getElementById('billingHint');
+    if(newHint) newHint.textContent = newRentalHint;
+    const transferBillingHint = document.getElementById('transferBillingHint');
+    if(transferBillingHint) transferBillingHint.textContent = transferHint;
+    document.querySelectorAll('.transfer-rate-cell').forEach(function(cell){
+        cell.classList.toggle('d-none', noCharge);
+        const rate = cell.querySelector('.transfer-rate-input');
+        if(rate){
+            if(rate.dataset.userEdited !== 'true'){
+                rate.value = transferDefaultRate(rate.dataset.sourceRate, rate.dataset.dailyRate, billing.value);
+            }
+            rate.disabled = !transfer || noCharge;
+        }
+    });
+}
+
+function toggleTxnType(){
+    const txn = document.getElementById('txnType');
+    if(!txn) return;
+    const transfer = txn.value === 'transfer';
+    const sourcePanel = document.getElementById('transferSourceField');
+    const newTools = document.getElementById('newRentalTools');
+    const transferTools = document.getElementById('transferToolsPanel');
+    const settlement = document.getElementById('transferSettlementFields');
+
+    sourcePanel?.classList.toggle('d-none', !transfer);
+    setPanelControlsEnabled(sourcePanel, transfer);
+    newTools?.classList.toggle('d-none', transfer);
+    setPanelControlsEnabled(newTools, !transfer);
+    transferTools?.classList.toggle('d-none', !transfer);
+    setPanelControlsEnabled(transferTools, transfer);
+    settlement?.classList.toggle('d-none', !transfer);
+    setPanelControlsEnabled(settlement, transfer);
+
+    // Headings, submit button and help text come from the transaction
+    // registry (NEW_RENTAL_TXN_TYPES), so a type's wording lives in one place.
+    // The edit page keeps its own wording and its update endpoint.
+    const entry = txnEntry(txn.value);
+    if(!IS_EDIT){
+        const pageHeading = document.getElementById('pageFormHeading');
+        if(pageHeading && entry) pageHeading.textContent = entry.label;
+        const formTitle = document.getElementById('rentalFormTitle');
+        if(formTitle && entry) formTitle.textContent = transfer ? 'Transfer details' : entry.label + ' details';
+        const dateLabel = document.getElementById('dateLabel');
+        if(dateLabel) dateLabel.textContent = transfer ? 'Transfer date' : 'Rental date';
+        const help = document.getElementById('txnTypeHelp');
+        if(help && entry) help.textContent = entry.help;
+        const submitButton = document.getElementById('rentalSubmitButton');
+        if(submitButton && entry){
+            ['btn-success', 'btn-warning', 'btn-primary'].forEach(function(cls){ submitButton.classList.remove(cls); });
+            submitButton.classList.add(entry.submit_class);
+            const caption = submitButton.querySelector('span');
+            if(caption) caption.textContent = entry.submit_label;
+        }
+        if(entry && !entry.needs_rental){
+            const form = document.getElementById('createRentalForm');
+            if(form) form.action = entry.action;
+        }
+    }
+
+    toggleRenter();
+    syncTransferSearchMode(!transfer);
+    syncBilling();
+    renderSourceTools();
+    toggleSettle();
+
+    // Last: show only the panels this transaction uses, then let the
+    // destination / settlement toggles re-apply their own choices.
+    applyTxnModes();
+    toggleRenter();
+    toggleSettle();
+    syncBilling();
+}
+
+// ── Data-driven Category -> Tool No (Serial Marking) selection in each row ──
+function filterNewRentalToolsByCategory(categoryId){
+    document.querySelectorAll('#toolItemsContainer select.tool-select').forEach(function(sel){
+        Array.from(sel.options).forEach(function(opt){
+            if(!opt.value) return;
+            const visible = !categoryId || String(opt.dataset.categoryId || '') === String(categoryId);
+            opt.hidden = !visible;
+        });
+    });
+}
+
+function getRowSelectedSerialIds(row){
+    const input = row.querySelector('.row-serial-ids-input');
+    if(!input || !input.value) return [];
+    return input.value.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+}
+
+function setRowSelectedSerialIds(row, idsArray){
+    const unique = Array.from(new Set((idsArray || []).map(function(x){ return String(x); })));
+    const input = row.querySelector('.row-serial-ids-input');
+    if(input) input.value = unique.join(',');
+    const qtyInput = row.querySelector('.row-qty-input') || row.querySelector('input[name="qty[]"]');
+    if(qtyInput && unique.length > 0){
+        qtyInput.value = String(unique.length);
+    }
+    syncRowSerialBadgesUI(row, unique);
+}
+
+function syncRowSerialBadgesUI(row, selectedIds){
+    const set = new Set((selectedIds || getRowSelectedSerialIds(row)).map(String));
+    row.querySelectorAll('.row-serial-chip-btn').forEach(function(btn){
+        const sid = String(btn.dataset.serialId || '');
+        const active = set.has(sid);
+        btn.className = 'btn btn-sm py-0 px-2 row-serial-chip-btn ' +
+            (active ? 'btn-success text-white fw-semibold' : 'btn-outline-secondary');
+        const icon = btn.querySelector('i.serial-check-icon');
+        if(icon){
+            icon.className = 'fas ' + (active ? 'fa-check-square' : 'fa-square') + ' me-1 serial-check-icon';
+        }
+    });
+    const hint = row.querySelector('.row-serial-hint');
+    if(hint){
+        if(set.size > 0){
+            hint.innerHTML = '<strong class="text-success">' + set.size + ' Tool No(s) selected</strong> — Quantity synced to ' + set.size + '.';
+        } else {
+            hint.textContent = 'Click specific Tool No markings (e.g. Shovel No 5, Shovel No 6) to rent those exact pieces, or type a Quantity to auto-pick.';
+        }
+    }
+}
+
+function renderRowSerialPicker(row){
+    // A saved line keeps its own out-of-store Tool Nos; the in-store picker
+    // only applies to fresh lines, so edit rows never touch their serials here.
+    if(row.dataset && row.dataset.editRow) return;
+    const sel = row.querySelector('select.tool-select');
+    const wrap = row.querySelector('.row-serial-picker-wrap');
+    const badgesContainer = row.querySelector('.row-serial-badges');
+    const quickSelect = row.querySelector('.row-serial-quick-select');
+    const hiddenInput = row.querySelector('.row-serial-ids-input');
+    if(!sel || !wrap || !badgesContainer) return;
+
+    const toolId = String(sel.value || '');
+    const toolInfo = IN_STORE_TOOLS_BY_ID.get(toolId);
+    if(!toolId || !toolInfo || !Array.isArray(toolInfo.serials) || toolInfo.serials.length === 0){
+        wrap.classList.add('d-none');
+        badgesContainer.replaceChildren();
+        if(hiddenInput) hiddenInput.value = '';
+        return;
+    }
+
+    wrap.classList.remove('d-none');
+    badgesContainer.replaceChildren();
+    if(quickSelect){
+        quickSelect.innerHTML = '<option value="">+ Quick pick Tool No (' + toolInfo.serials.length + ' in store)…</option>';
+    }
+
+    toolInfo.serials.forEach(function(sObj){
+        if(quickSelect){
+            const opt = document.createElement('option');
+            opt.value = String(sObj.id);
+            opt.textContent = sObj.serial_number + ' (In Store)';
+            quickSelect.appendChild(opt);
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.serialId = String(sObj.id);
+        btn.dataset.serialNumber = sObj.serial_number;
+        btn.className = 'btn btn-sm py-0 px-2 btn-outline-secondary row-serial-chip-btn';
+        btn.innerHTML = '<i class="fas fa-square me-1 serial-check-icon"></i>' + sObj.serial_number;
+        btn.addEventListener('click', function(){
+            const current = new Set(getRowSelectedSerialIds(row));
+            const sid = String(sObj.id);
+            if(current.has(sid)){
+                current.delete(sid);
+            } else {
+                current.add(sid);
+            }
+            setRowSelectedSerialIds(row, Array.from(current));
+        });
+        badgesContainer.appendChild(btn);
+    });
+
+    // If user already typed a quantity, pre-select that many in-store serials
+    const qtyInput = row.querySelector('.row-qty-input') || row.querySelector('input[name="qty[]"]');
+    const typedQty = qtyInput ? Math.floor(parseFloat(qtyInput.value || '0') || 0) : 0;
+    if(typedQty > 0){
+        const autoIds = toolInfo.serials.slice(0, typedQty).map(function(s){ return String(s.id); });
+        setRowSelectedSerialIds(row, autoIds);
+    } else if(hiddenInput){
+        hiddenInput.value = '';
+        syncRowSerialBadgesUI(row, []);
+    }
+}
+
+function quickSelectRowSerial(selectEl){
+    const sid = String(selectEl.value || '');
+    if(!sid) return;
+    const row = selectEl.closest('.tool-item-row');
+    if(!row) return;
+    const current = new Set(getRowSelectedSerialIds(row));
+    current.add(sid);
+    setRowSelectedSerialIds(row, Array.from(current));
+    selectEl.value = '';
+}
+
+function selectAllRowSerials(btnEl, selectAll){
+    const row = btnEl.closest('.tool-item-row');
+    if(!row) return;
+    if(!selectAll){
+        setRowSelectedSerialIds(row, []);
+        const qtyInput = row.querySelector('.row-qty-input') || row.querySelector('input[name="qty[]"]');
+        if(qtyInput) qtyInput.value = '';
+        return;
+    }
+    const allIds = Array.from(row.querySelectorAll('.row-serial-chip-btn')).map(function(b){
+        return String(b.dataset.serialId);
+    });
+    setRowSelectedSerialIds(row, allIds);
+}
+
+function removeToolRow(btnEl){
+    const rows = document.querySelectorAll('#toolItemsContainer .tool-item-row');
+    const row = btnEl.closest('.tool-item-row');
+    if(!row) return;
+    if(rows.length <= 1){
+        // Clear the single remaining row instead of leaving zero rows
+        const sel = row.querySelector('select.tool-select');
+        const search = row.querySelector('input.tool-select-search');
+        const qty = row.querySelector('input[name="qty[]"]');
+        const rate = row.querySelector('input.rental-rate-input');
+        if(sel) sel.value = '';
+        if(search) search.value = '';
+        if(qty) qty.value = '';
+        if(rate) rate.value = '';
+        renderRowSerialPicker(row);
+        return;
+    }
+    row.remove();
+}
+
+// ── Picking a tool fills its saved rate & loads its in-store Tool Nos ──
+function wireToolRow(row){
+    const sel = row.querySelector('select.tool-select');
+    const search = row.querySelector('input.tool-select-search');
+    const rate = row.querySelector('input.rental-rate-input');
+    const qty = row.querySelector('input[name="qty[]"]');
+    if(!sel || !rate) return;
+    if(search && window.HDCComboList && !search.__hdcCombo){
+        search.__hdcCombo = window.HDCComboList.attach(search, sel, {
+            strict: true,
+            maxItems: 80,
+            emptyText: 'No matching in-store tools. Choose a listed tool.'
+        });
+    }
+    sel.addEventListener('change', function(){
+        const opt = sel.options[sel.selectedIndex];
+        const saved = opt && opt.getAttribute('data-rate');
+        if(rate.value === '' && saved !== null && saved !== ''){
+            rate.value = saved;
+        }
+        renderRowSerialPicker(row);
+    });
+    if(qty){
+        qty.addEventListener('input', function(){
+            // Saved lines reconcile their Tool Nos on the server when the
+            // quantity changes — no in-store auto-pick for them.
+            if(row.dataset && row.dataset.editRow) return;
+            const toolId = String(sel.value || '');
+            const toolInfo = IN_STORE_TOOLS_BY_ID.get(toolId);
+            if(!toolInfo || !Array.isArray(toolInfo.serials)) return;
+            const n = Math.max(0, Math.floor(parseFloat(qty.value || '0') || 0));
+            const current = getRowSelectedSerialIds(row);
+            if(n === 0){
+                const input = row.querySelector('.row-serial-ids-input');
+                if(input) input.value = '';
+                syncRowSerialBadgesUI(row, []);
+            } else if(current.length !== n){
+                const nextIds = toolInfo.serials.slice(0, n).map(function(s){ return String(s.id); });
+                const input = row.querySelector('.row-serial-ids-input');
+                if(input) input.value = nextIds.join(',');
+                syncRowSerialBadgesUI(row, nextIds);
+            }
+        });
+    }
+}
+
+document.getElementById('transferFindTool')?.addEventListener('change', function(){
+    clearTransferCombo('transferFromSite', 'transferFromSiteInput');
+    clearTransferSourceSelection();
+    syncTransferSearchMode(false);
+});
+document.getElementById('transferFromSite')?.addEventListener('change', function(){
+    // A newly chosen site starts with all of its holders ticked, so nothing at
+    // that site is hidden from the operator until they untick it.
+    clearTransferSourceSelection();
+    renderTransferHolders();
+    renderSourceTools();
+});
+document.querySelectorAll('.tool-item-row').forEach(wireToolRow);
+wireTransferToolSearch();
+document.getElementById('createRentalForm')?.addEventListener('submit', function(event){
+    if(!transferMode()) return;
+    const selected = document.querySelectorAll('.transfer-item-checkbox:checked');
+    if(selected.length) return;
+    event.preventDefault();
+    document.getElementById('transferToolsError')?.classList.remove('d-none');
+    const first = document.querySelector('.transfer-item-checkbox');
+    if(first){
+        first.focus();
+    } else {
+        (document.querySelector('.transfer-holder-checkbox') ||
+            document.getElementById('transferFromSiteInput'))?.focus();
+    }
+});
+
+// ── Return tools / Rent payment: pick a rental, then fill its lines ─────────
+function rentalPickerFor(mode){
+    return document.getElementById(mode === 'return' ? 'returnRentalSelect' : 'paymentRentalSelect');
+}
+
+function formatPkr(n){
+    return Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 0 });
+}
+
+function refreshRentalInfo(mode){
+    const sel = rentalPickerFor(mode);
+    const opt = sel && sel.value ? sel.options[sel.selectedIndex] : null;
+    const amount = opt ? parseFloat(opt.dataset.amount || '0') : 0;
+    const tools = opt ? parseFloat(opt.dataset.tools || '0') : 0;
+    if(mode === 'return'){
+        const info = document.getElementById('returnRentalInfo');
+        if(info) info.textContent = opt
+            ? formatPkr(tools) + ' tool(s) still out · ' + formatPkr(amount) + ' PKR rent due'
+            : '';
+    } else {
+        const info = document.getElementById('paymentRentalInfo');
+        if(info) info.textContent = opt ? 'Rent still due: ' + formatPkr(amount) + ' PKR' : '';
+        const pending = document.getElementById('paymentPendingInfo');
+        if(pending) pending.textContent = opt ? 'Outstanding now: ' + formatPkr(amount) + ' PKR. Cash plus any waive-off may not exceed it.' : '';
+        const amountInput = document.querySelector('#rentalTxnPanel input[name="amount"]');
+        if(amountInput && opt) amountInput.placeholder = amount.toFixed(2);
+    }
+}
+
+let returnRowsRequest = 0;
+
+async function loadReturnItems(rentalId){
+    const box = document.getElementById('returnItemRows');
+    if(!box) return;
+    const request = ++returnRowsRequest;
+    if(!rentalId){
+        box.innerHTML = '<div class="small text-muted">Choose a rental to see the tools still out.</div>';
+        return;
+    }
+    box.innerHTML = '<div class="small text-muted">Loading tools…</div>';
+    let items = [];
+    try {
+        const res = await fetch('/hdc/api/tool-rental/rental/' + encodeURIComponent(rentalId) + '/pending-items',
+                                { credentials: 'same-origin' });
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        items = await res.json();
+    } catch (err) {
+        if(request !== returnRowsRequest) return;
+        box.innerHTML = '<div class="small text-danger">Could not load this rental’s tools. Try again.</div>';
+        return;
+    }
+    if(request !== returnRowsRequest) return;
+    box.replaceChildren();
+    if(!items.length){
+        box.innerHTML = '<div class="small text-muted">Nothing is still out on this rental.</div>';
+        return;
+    }
+    items.forEach(function(it){
+        const row = document.createElement('div');
+        row.className = 'border rounded p-2 mb-2 return-item-block';
+
+        const grid = document.createElement('div');
+        grid.className = 'row g-2 align-items-center';
+
+        const nameCol = document.createElement('div');
+        nameCol.className = 'col-md-5';
+        const name = document.createElement('div');
+        name.className = 'fw-semibold small';
+        name.textContent = (it.tool_name || '-') + ' (' + (it.tool_code || '-') + ')';
+        const pending = document.createElement('div');
+        pending.className = 'small text-muted';
+        pending.textContent = 'Still out: ' + Number(it.qty_pending || 0).toFixed(0);
+        const hiddenId = document.createElement('input');
+        hiddenId.type = 'hidden';
+        hiddenId.name = 'rental_item_id[]';
+        hiddenId.value = String(it.rental_item_id);
+        nameCol.append(name, pending, hiddenId);
+
+        const qtyCol = document.createElement('div');
+        qtyCol.className = 'col-4 col-md-3';
+        const qty = document.createElement('input');
+        qty.type = 'number';
+        qty.name = 'qty_returned[]';
+        qty.className = 'form-control form-control-sm return-qty-input';
+        qty.min = '0';
+        qty.step = '0.1';
+        qty.max = String(it.qty_pending);
+        qty.placeholder = 'Qty back';
+        qtyCol.appendChild(qty);
+
+        const noteCol = document.createElement('div');
+        noteCol.className = 'col-8 col-md-4';
+        const note = document.createElement('input');
+        note.type = 'text';
+        note.name = 'condition_notes[]';
+        note.className = 'form-control form-control-sm';
+        note.placeholder = 'Condition (optional)';
+        noteCol.appendChild(note);
+
+        grid.append(nameCol, qtyCol, noteCol);
+        row.appendChild(grid);
+        box.appendChild(row);
+    });
+    const hint = document.createElement('small');
+    hint.className = 'text-muted d-block';
+    hint.textContent = 'Leave a quantity blank for a tool that did not come back. “Everything still out” ignores these quantities.';
+    box.appendChild(hint);
+    applyTxnModes();
+}
+
+document.getElementById('returnRentalSelect')?.addEventListener('change', function(){
+    refreshRentalInfo('return');
+    loadReturnItems(this.value);
+});
+document.getElementById('paymentRentalSelect')?.addEventListener('change', function(){
+    refreshRentalInfo('payment');
+});
+
+// Post the form to the endpoint of the chosen transaction. Rental-bound
+// types take the rental id from their picker; create/transfer keep the
+// create endpoint. The edit page always keeps its update endpoint.
+document.getElementById('createRentalForm')?.addEventListener('submit', function(event){
+    if(IS_EDIT) return;
+    const mode = currentTxnMode();
+    const entry = txnEntry(mode);
+    if(!entry) return;
+    if(!entry.needs_rental){
+        this.action = entry.action;
+        return;
+    }
+    const sel = rentalPickerFor(mode);
+    if(!sel || !sel.value){
+        event.preventDefault();
+        document.getElementById(mode === 'return' ? 'returnRentalSelectInput' : 'paymentRentalSelectInput')?.focus();
+        return;
+    }
+    this.action = entry.action.replace('__RENTAL_ID__', encodeURIComponent(sel.value));
+});
+
+// Reflect the defaults as soon as the page loads.
+toggleTxnType();
+
+// Server-rendered rows (one per saved line in edit mode) already use combo
+// indexes 0..N-1, so dynamically added rows continue after them.
+let nextToolComboIndex = {% if is_edit %}{{ edit_items|length + 1 }}{% else %}1{% endif %};
+
+function addToolRow(){
+    const container = document.getElementById('toolItemsContainer');
+    if(!container) return;
+    const selectId = 'rentalToolSelect' + nextToolComboIndex++;
+    const inputId = selectId + 'Input';
+    const row = document.createElement('div');
+    row.className = 'row g-2 mb-2 tool-item-row align-items-end border rounded p-2 bg-light-subtle';
+    row.innerHTML = `
+        <input type="hidden" name="rental_item_id[]" value="">
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold" for="${inputId}">Tool Category / Main Tool (In Store)</label>
+            <input type="text" id="${inputId}" class="form-control tool-select-search"
+                   placeholder="Search tool name or code…" autocomplete="off"
+                   role="combobox" aria-expanded="false" aria-autocomplete="list" aria-label="Tool"
+                   data-hdc-combo="${selectId}" data-hdc-combo-strict="true" data-hdc-combo-manual="true">
+            <select name="tool_id[]" id="${selectId}" class="form-select tool-select d-none" required
+                    data-hdc-combo-source>
+                <option value=""></option>
+                {% for t in tools %}
+                <option value="{{ t.id }}" data-category-id="{{ t.category_id or '' }}" data-rate="{{ t.rental_rate_per_day }}" data-avail="{{ t.available_qty }}">{{ t.name }} ({{ t.tool_code }}) — {{ "%.0f"|format(t.available_qty) }} available</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-4 col-md-2">
+            <label class="form-label small fw-semibold">Quantity</label>
+            <input type="number" name="qty[]" class="form-control row-qty-input" placeholder="Qty" min="0.1" step="0.1" required>
+        </div>
+        <div class="col-6 col-md-3 rental-rate-cell">
+            <label class="form-label small rental-rate-label fw-semibold">Rent rate</label>
+            <input type="number" name="rate[]" class="form-control rental-rate-input" placeholder="Use saved rate" min="0" step="0.01">
+        </div>
+        <div class="col-2 col-md-1">
+            <button type="button" class="btn btn-outline-danger w-100" aria-label="Remove tool line" title="Remove tool line" onclick="removeToolRow(this)"><i class="fas fa-times" aria-hidden="true"></i></button>
+        </div>
+        <div class="col-12 mt-2 row-serial-picker-wrap d-none">
+            <input type="hidden" name="row_serial_ids[]" class="row-serial-ids-input" value="">
+            <div class="p-2 border rounded bg-white">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                    <label class="form-label small fw-semibold mb-0 text-success">
+                        <i class="fas fa-hashtag me-1"></i>Select Tool No / Serial Marking (In Store Available Only):
+                    </label>
+                    <div class="d-flex align-items-center gap-2">
+                        <select class="form-select form-select-sm row-serial-quick-select" style="width:auto; min-width:190px;" onchange="quickSelectRowSerial(this)">
+                            <option value="">+ Quick pick Tool No…</option>
+                        </select>
+                        <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 small" onclick="selectAllRowSerials(this, true)">Select All</button>
+                        <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small" onclick="selectAllRowSerials(this, false)">Clear</button>
+                    </div>
+                </div>
+                <div class="row-serial-badges d-flex flex-wrap gap-1 mt-1"></div>
+                <small class="text-muted d-block mt-1 row-serial-hint">Click specific Tool No markings (e.g. Shovel No 5, Shovel No 6) to rent those exact pieces, or type a Quantity to auto-pick.</small>
+            </div>
+        </div>
+    `;
+    container.appendChild(row);
+    const catFilterVal = document.getElementById('newRentalCategoryFilter')?.value || '';
+    if(catFilterVal) filterNewRentalToolsByCategory(catFilterVal);
+    wireToolRow(row);
+    syncBilling();
+}
+
+// ── Serial-based tool selection ──────────────────────────────────────────────
+
+let serialPickerData = [];
+let selectedSerials = new Set();
+let expandedToolGroups = new Set();
+
+function toggleToolSelectMode(){
+    const serialMode = !!document.getElementById('selectModeSerial')?.checked;
+    const qtyPanel = document.getElementById('quantityToolRows');
+    const serialPanel = document.getElementById('serialToolPicker');
+    const infoBanner = document.getElementById('serialSelectInfo');
+
+    qtyPanel?.classList.toggle('d-none', serialMode);
+    serialPanel?.classList.toggle('d-none', !serialMode);
+    infoBanner?.classList.toggle('d-none', !serialMode);
+
+    // Ensure hidden required fields in quantityToolRows do not block form submit
+    if(qtyPanel){
+        qtyPanel.querySelectorAll('select[name="tool_id[]"], input[name="qty[]"]').forEach(function(el){
+            el.required = !serialMode;
+            el.disabled = serialMode;
+        });
+    }
+    if(serialMode){
+        loadSerialPickerData();
+    }
+}
+
+function onSerialCategorySelectChange(toolId){
+    if(toolId){
+        expandedToolGroups.add(parseInt(toolId, 10));
+    }
+    renderSerialPicker();
+}
+
+function loadSerialPickerData(){
+    const list = document.getElementById('serialPickerList');
+    list.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-mint"></div><p class="text-muted mt-2">Loading serials...</p></div>';
+
+    fetch('/hdc/api/tool-rental/serials/in-store')
+        .then(r => r.json())
+        .then(data => {
+            serialPickerData = data.tools || [];
+            if(serialPickerData.length === 1){
+                expandedToolGroups.add(serialPickerData[0].tool_id);
+            }
+            renderSerialPicker();
+            document.getElementById('serialPickerCount').textContent =
+                data.total_serials + ' serials available in store';
+        })
+        .catch(err => {
+            list.innerHTML = '<div class="alert alert-danger py-3">Error loading serials: ' + err.message + '</div>';
+        });
+}
+
+function renderSerialPicker(filterText){
+    const list = document.getElementById('serialPickerList');
+    const searchText = (filterText !== undefined ? filterText : (document.getElementById('serialPickerSearch')?.value || '')).toLowerCase().trim();
+    const selectedToolFilter = String(document.getElementById('serialToolCategorySelect')?.value || '');
+    let html = '';
+
+    if(serialPickerData.length === 0){
+        html = '<div class="text-center py-4 text-muted">No serials available in store.</div>';
+    } else {
+        serialPickerData.forEach(tool => {
+            if(selectedToolFilter && String(tool.tool_id) !== selectedToolFilter){
+                return;
+            }
+            const toolName = (tool.tool_name || '').toLowerCase();
+            const toolCode = (tool.tool_code || '').toLowerCase();
+            const serials = tool.serials || [];
+            let filteredSerials = serials;
+            if(searchText){
+                const toolMatches = toolName.includes(searchText) || toolCode.includes(searchText);
+                filteredSerials = serials.filter(s =>
+                    toolMatches ||
+                    s.serial_number.toLowerCase().includes(searchText) ||
+                    (s.label || '').toLowerCase().includes(searchText)
+                );
+                if(!toolMatches && filteredSerials.length === 0){
+                    return;
+                }
+            }
+
+            const isExpanded = expandedToolGroups.has(tool.tool_id) || !!selectedToolFilter || !!searchText;
+
+            html += `<div class="tool-group" data-tool-id="${tool.tool_id}">`;
+            html += `<div class="tool-group-header d-flex align-items-center justify-content-between p-3 bg-light-subtle cursor-pointer" onclick="toggleToolGroup(${tool.tool_id})">`;
+            html += `<div class="d-flex align-items-center gap-3">`;
+            html += `<i class="fas fa-tools text-mint fs-5"></i>`;
+            html += `<div><strong>${tool.tool_name}</strong>`;
+            html += `<span class="badge bg-secondary ms-2">${tool.tool_code}</span>`;
+            html += `<small class="text-muted d-block">${filteredSerials.length} in-store Tool No(s) available</small>`;
+            html += `</div></div>`;
+            html += `<i class="fas fa-${isExpanded ? 'chevron-down' : 'chevron-right'} text-muted"></i>`;
+            html += `</div>`;
+
+            if(isExpanded){
+                html += `<div class="serial-list p-2 border-top">`;
+                if(filteredSerials.length === 0){
+                    html += `<div class="text-muted small py-2">No serials match the search.</div>`;
+                } else {
+                    filteredSerials.forEach(serial => {
+                        const isSelected = selectedSerials.has(serial.serial_id);
+                        html += `<div class="serial-item d-flex align-items-center gap-2 p-2 border rounded mb-1 ${isSelected ? 'bg-mint-subtle' : ''}">`;
+                        html += `<input type="checkbox" class="form-check-input serial-checkbox" data-serial-id="${serial.serial_id}" ${isSelected ? 'checked' : ''} onchange="toggleSerialSelection(${serial.serial_id}, this.checked)">`;
+                        html += `<span class="serial-number-badge badge ${isSelected ? 'bg-success' : 'bg-secondary'}">${serial.serial_number}</span>`;
+                        html += `<span class="serial-label small text-muted">${serial.label}</span>`;
+                        html += `<button type="button" class="btn btn-sm btn-outline-secondary ms-auto serial-status-btn" data-serial-id="${serial.serial_id}" title="View serial status" onclick="event.stopPropagation(); showSerialStatus(${serial.serial_id})">`;
+                        html += `<i class="fas fa-info-circle"></i></button>`;
+                        html += `</div>`;
+                    });
+                }
+                html += `</div>`;
+            }
+
+            html += `</div>`;
+        });
+
+        if(!html){
+            html = '<div class="text-center py-4 text-muted">No tools match the search.</div>';
+        }
+    }
+
+    list.innerHTML = html;
+}
+
+function toggleToolGroup(toolId){
+    if(expandedToolGroups.has(toolId)){
+        expandedToolGroups.delete(toolId);
+    } else {
+        expandedToolGroups.add(toolId);
+    }
+    renderSerialPicker();
+}
+
+function toggleSerialSelection(serialId, checked){
+    if(checked){
+        selectedSerials.add(serialId);
+    } else {
+        selectedSerials.delete(serialId);
+    }
+    updateSelectedSerialsDisplay();
+}
+
+function updateSelectedSerialsDisplay(){
+    const container = document.getElementById('selectedSerialsContainer');
+    const input = document.getElementById('selectedSerialsInput');
+
+    if(selectedSerials.size === 0){
+        container.innerHTML = '<span class="text-muted small">Select serials above to add them to this rental.</span>';
+        input.value = '';
+        return;
+    }
+
+    const serials = [];
+    selectedSerials.forEach(sid => {
+        serialPickerData.forEach(tool => {
+            tool.serials.forEach(s => {
+                if(s.serial_id === sid){
+                    serials.push(s);
+                }
+            });
+        });
+    });
+
+    let html = '';
+    serials.forEach(s => {
+        html += `<span class="badge bg-success border me-1 serial-chip" data-serial-id="${s.serial_id}">`;
+        html += `${s.serial_number} <button type="button" class="btn btn-sm btn-close" onclick="removeSerialSelection(${s.serial_id})" aria-label="Close"></button></span>`;
+    });
+    container.innerHTML = html + `<span class="text-muted small ms-2">(${serials.length} selected)</span>`;
+    input.value = Array.from(selectedSerials).join(',');
+}
+
+function removeSerialSelection(serialId){
+    selectedSerials.delete(serialId);
+    updateSelectedSerialsDisplay();
+    renderSerialPicker();
+}
+
+// Search filter for serial picker
+document.addEventListener('DOMContentLoaded', function(){
+    const searchInput = document.getElementById('serialPickerSearch');
+    if(searchInput){
+        let debounceTimer;
+        searchInput.addEventListener('input', function(){
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => renderSerialPicker(this.value), 200);
+        });
+    }
+});
+
+// ── Tool Status Modal (for serial picker & quick view) ──────────────────────
+
+function openToolStatusModal(){
+    const modalEl = document.getElementById('toolStatusModal');
+    if(modalEl && window.bootstrap && bootstrap.Modal){
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+}
+
+function showSerialStatus(serialId){
+    const body = document.getElementById('toolStatusModalBody');
+    const title = document.getElementById('toolStatusModalTitle');
+    if(!body || !title) return;
+
+    title.textContent = 'Serial Status';
+    body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-mint"></div><p class="text-muted mt-2">Loading serial status...</p></div>';
+    openToolStatusModal();
+
+    fetch('/hdc/api/tool-rental/serials/' + serialId + '/status')
+        .then(r => r.json())
+        .then(data => {
+            if(data.error){
+                body.innerHTML = '<div class="alert alert-danger">' + data.error + '</div>';
+                return;
+            }
+            renderSerialStatusModal(data);
+        })
+        .catch(err => {
+            body.innerHTML = '<div class="alert alert-danger">Error loading status: ' + err.message + '</div>';
+        });
+}
+
+function renderSerialStatusModal(data){
+    const body = document.getElementById('toolStatusModalBody');
+    const title = document.getElementById('toolStatusModalTitle');
+    if(!body || !title) return;
+
+    title.textContent = 'Serial: ' + data.serial_number;
+
+    let html = '';
+
+    // Status cards
+    html += '<div class="row g-3 mb-4">';
+    html += '<div class="col-6"><div class="card hdc-card border-success border-0"><div class="card-body text-center py-2">';
+    html += `<small class="text-muted d-block">Tool</small><strong>${data.tool_name}</strong>`;
+    html += `<span class="badge bg-secondary ms-2">${data.tool_code}</span>`;
+    html += '</div></div></div>';
+    html += '<div class="col-6"><div class="card hdc-card border-' + (data.is_in_store ? 'success' : 'warning') + ' border-0"><div class="card-body text-center py-2">';
+    html += `<small class="text-muted d-block">Status</small><span class="badge bg-${data.is_in_store ? 'success' : 'warning'}">${data.status_label}</span>`;
+    html += '</div></div></div>';
+    html += '</div>';
+
+    // Condition
+    if(data.condition && data.condition !== 'good'){
+        html += '<div class="alert alert-' + (data.condition === 'damaged' ? 'danger' : 'warning') + ' py-2 small mb-3">';
+        html += `<strong>Condition:</strong> ${data.condition.charAt(0).toUpperCase() + data.condition.slice(1)}`;
+        if(data.notes) html += `<br><em>${data.notes}</em>`;
+        html += '</div>';
+    }
+
+    // Current location
+    if(data.current_location){
+        html += '<div class="card hdc-card mb-3"><div class="card-header hdc-card-header"><i class="fas fa-map-pin me-2"></i>Current Location</div><div class="card-body">';
+        html += `<p><strong>${data.current_location}</strong></p>`;
+        if(data.current_rental_code){
+            html += `<small class="text-muted">Rental: <strong>${data.current_rental_code}</strong></small>`;
+        }
+        html += '</div></div>';
+    }
+
+    if(data.is_in_store){
+        html += '<div class="alert alert-info py-2 small mb-3">';
+        html += '<i class="fas fa-warehouse me-1"></i>This serial is currently in the warehouse and available for rental.';
+        html += '</div>';
+    }
+
+    // Movement history
+    if(data.movements && data.movements.length > 0){
+        html += '<div class="card hdc-card"><div class="card-header hdc-card-header"><i class="fas fa-history me-2"></i>Movement History</div><div class="card-body p-0"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Date</th><th>Type</th><th>From</th><th>To</th></tr></thead><tbody>';
+
+        data.movements.forEach(m => {
+            const typeIcon = m.type.includes('rental_out') ? 'fa-arrow-right' :
+                            m.type.includes('return_in') ? 'fa-arrow-left' :
+                            m.type.includes('transfer') ? 'fa-exchange-alt' :
+                            m.type.includes('purchase') ? 'fa-cart-plus' : 'fa-circle';
+            const typeColor = m.type.includes('rental_out') ? 'text-success' :
+                             m.type.includes('return_in') ? 'text-info' :
+                             m.type.includes('transfer') ? 'text-warning' : 'text-muted';
+
+            html += '<tr>';
+            html += `<td>${m.timestamp ? new Date(m.timestamp).toLocaleDateString() : '-'}</td>`;
+            html += `<td><i class="fas ${typeIcon} ${typeColor}"></i> ${m.type.replace(/_/g, ' ')}</td>`;
+            html += `<td>${m.from_label || '-'}</td>`;
+            html += `<td>${m.to_label || '-'}</td>`;
+            html += '</tr>';
+        });
+
+        html += '</tbody></table></div></div></div>';
+    } else {
+        html += '<div class="text-muted small py-2 text-center">No movement history recorded.</div>';
+    }
+
+    body.innerHTML = html;
+}
+
+function showToolStatusDialog(toolId, toolName){
+    const body = document.getElementById('toolStatusModalBody');
+    const title = document.getElementById('toolStatusModalTitle');
+    if(!body || !title) return;
+
+    title.textContent = 'Tool Status: ' + toolName;
+    body.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-mint"></div><p class="text-muted mt-2">Loading tool status...</p></div>';
+    openToolStatusModal();
+
+    fetch('/hdc/api/tool-rental/tools/' + toolId + '/summary')
+        .then(r => r.json())
+        .then(data => {
+            if(data.error){
+                body.innerHTML = '<div class="alert alert-danger">' + data.error + '</div>';
+                return;
+            }
+            renderToolStatusDialog(data);
+        })
+        .catch(err => {
+            body.innerHTML = '<div class="alert alert-danger">Error loading status: ' + err.message + '</div>';
+        });
+}
+
+function renderToolStatusDialog(data){
+    const body = document.getElementById('toolStatusModalBody');
+    if(!body) return;
+    let html = '';
+
+    html += '<div class="row g-3 mb-4">';
+    html += '<div class="col-6 col-md-3"><div class="card hdc-card border-0"><div class="card-body text-center py-2"><small class="text-muted d-block">Total Owned</small><strong>' + data.owned + '</strong></div></div></div>';
+    html += '<div class="col-6 col-md-3"><div class="card hdc-card border-success border-0"><div class="card-body text-center py-2"><small class="text-success d-block">In Store</small><strong>' + data.in_store + '</strong></div></div></div>';
+    html += '<div class="col-6 col-md-3"><div class="card hdc-card border-warning border-0"><div class="card-body text-center py-2"><small class="text-warning d-block">Rented Out</small><strong>' + data.rented + '</strong></div></div></div>';
+    html += '<div class="col-6 col-md-3"><div class="card hdc-card border-orange border-0"><div class="card-body text-center py-2"><small class="text-orange d-block">Utilization</small><strong>' + data.utilization + '%</strong></div></div></div>';
+    html += '</div>';
+
+    if(data.serials && data.serials.length > 0){
+        html += '<div class="card hdc-card"><div class="card-header hdc-card-header"><i class="fas fa-qrcode me-2"></i>Serial Markings (' + data.serials.length + ')</div><div class="card-body p-0"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Tool No / Serial</th><th>Status</th><th>Location</th></tr></thead><tbody>';
+
+        data.serials.slice(0, 50).forEach(s => {
+            const statusClass = s.is_in_store ? 'text-success' : 'text-warning';
+            html += '<tr>';
+            html += `<td><span class="badge bg-secondary">${s.serial_number}</span></td>`;
+            html += `<td class="${statusClass}">${s.status_label}</td>`;
+            html += `<td>${s.current_location || '-'}</td>`;
+            html += '</tr>';
+        });
+
+        if(data.serials.length > 50){
+            html += '<tr><td colspan="3" class="text-center text-muted">...and ' + (data.serials.length - 50) + ' more</td></tr>';
+        }
+
+        html += '</tbody></table></div></div></div>';
+    }
+
+    body.innerHTML = html;
+}
+
+// Wire up the serial picker search after DOM load
+document.getElementById('serialPickerSearch')?.addEventListener('input', function(){
+    renderSerialPicker(this.value);
+});
+
+// Tool status modal
+const toolStatusModalEl = document.getElementById('toolStatusModal');
+if(toolStatusModalEl){
+    document.querySelectorAll('.tool-status-btn').forEach(btn => {
+        btn.addEventListener('click', function(){
+            showToolStatusDialog(
+                parseInt(this.dataset.toolId),
+                this.dataset.toolName
+            );
+        });
+    });
+}
+</script>
+
+<!-- Tool Status Modal -->
+<div class="modal fade" id="toolStatusModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content hdc-modal">
+      <div class="modal-header">
+        <h6 class="modal-title" id="toolStatusModalTitle">Tool Status</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="toolStatusModalBody">
+        <div class="text-center py-4">
+            <div class="spinner-border text-mint" role="status"></div>
+            <p class="text-muted mt-2">Loading tool status...</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

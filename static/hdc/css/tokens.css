@@ -1,0 +1,128 @@
+/*
+  HDC design tokens — spacing, radius, type scale, elevation, motion.
+
+  WHY THIS FILE EXISTS (PRD workstream C4)
+  ----------------------------------------
+  hdc.css already defines the *colour* half of the system: one :root block with
+  --accent, --card-bg, --text and so on, plus a [data-theme="dark"] override, so
+  the theme toggle works.  What was missing is every other axis.  Templates and
+  page stylesheets were writing raw numbers:
+
+      style="padding: 14px"      style="border-radius: 10px"
+      margin-bottom: 22px        font-size: .82rem
+
+  so two pages built to the same intent drift apart, and a change to "the gap
+  between cards" means finding every literal.
+
+  This file adds the missing axes as variables.  It is ADDITIVE ONLY:
+
+    * no existing class is redefined, no colour is changed, no template is
+      forced to migrate;
+    * nothing here has specificity greater than 0 on its own — the tokens are
+      inert until a rule reads them;
+    * the values are chosen to match what the app already does (see the audit
+      note in each block), so a page that adopts them does not visually shift.
+
+  Adoption is opportunistic, exactly as the PRD specifies for workstream C.
+  A page keeps working whether or not it uses a single token.
+
+  USAGE
+    padding: var(--space-4);        instead of  14px
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    box-shadow: var(--elev-2);
+*/
+
+:root {
+    /* --- spacing (4px base; matches the paddings already in hdc.css) ----- */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 14px;   /* the common card padding */
+    --space-5: 18px;
+    --space-6: 24px;
+    --space-7: 32px;
+    --space-8: 40px;
+
+    /* --- radius ---------------------------------------------------------- */
+    --radius-sm: 6px;
+    --radius-md: 10px;    /* the common card / input radius */
+    --radius-lg: 14px;
+    --radius-pill: 999px;
+
+    /* --- type scale (Inter/Jakarta; base 1rem = 16px) -------------------- */
+    --text-xs: 0.72rem;
+    --text-sm: 0.82rem;
+    --text-base: 0.92rem;
+    --text-md: 1rem;
+    --text-lg: 1.15rem;
+    --text-xl: 1.4rem;
+    --text-2xl: 1.75rem;
+
+    --leading-tight: 1.25;
+    --leading-normal: 1.5;
+
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+
+    /* --- elevation (mirrors --shadow / --shadow-card above) -------------- */
+    --elev-0: none;
+    --elev-1: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --elev-2: var(--shadow-card);
+    --elev-3: var(--shadow);
+
+    /* --- motion ---------------------------------------------------------- */
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --dur-slow: 320ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* --- layout ---------------------------------------------------------- */
+    --content-max: 1440px;
+
+    /* NOTE: responsive.css already owns the two layout variables that the
+       chrome actually measures — ``--hdc-topbar-h`` and ``--hdc-page-pad``.
+       We deliberately do NOT redeclare them here.  A second, differently
+       valued copy (e.g. --topbar-h: 60px) would be read by nothing today and
+       become a trap the day someone adopted it, because the real value is 56.
+       Reference the real names instead. */
+    --chrome-topbar-h: var(--hdc-topbar-h, 56px);
+}
+
+/* ---------------------------------------------------------------------------
+   Accessibility baseline (PRD C5) — applied globally, not per page.
+
+   A visible focus ring on every interactive element is the single cheapest
+   accessibility win, and it is invisible until someone uses the keyboard.
+   `:focus-visible` means a mouse click does not draw the ring.
+   --------------------------------------------------------------------------- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+/* Honour the OS "reduce motion" setting for anything built on the tokens. */
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --dur-fast: 0ms;
+        --dur-base: 0ms;
+        --dur-slow: 0ms;
+    }
+}
+
+/* Screen-reader-only utility, used by the page macros for icon-only buttons. */
+.hdc-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

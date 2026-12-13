@@ -1,0 +1,1036 @@
+{% extends "shared/base.html" %}
+{% block title %}Tool Inventory{% endblock %}
+{% block page_heading %}Tool Inventory — our own tools and stock{% endblock %}
+
+{% block content %}
+{% set tools_active = 'inventory' %}
+{% from "tool_rental/_stock_forms.html" import purchase_modal, scrap_modal %}
+{% from "tool_rental/_tool_photo.html" import tool_photo_thumb, tool_photo_code, photo_data %}
+{% from "shared/_combo_field.html" import combo_field %}
+{% include "tool_rental/_tools_nav.html" %}
+{% include "tool_rental/_scope_note.html" %}
+
+{# ------------------------------------------------------------------ KPIs -- #}
+<div class="row g-3 mt-1">
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="kpi-card kpi-blue"><div class="kpi-icon"><i class="fas fa-tools"></i></div><div class="kpi-value">{{ "%g"|format(kpis.total_tools) }}</div><div class="kpi-label">Total Qty Owned</div></div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="kpi-card kpi-green"><div class="kpi-icon"><i class="fas fa-warehouse"></i></div><div class="kpi-value">{{ "%g"|format(kpis.available) }}</div><div class="kpi-label">Available in Store</div></div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="kpi-card kpi-orange"><div class="kpi-icon"><i class="fas fa-dolly"></i></div><div class="kpi-value">{{ "%g"|format(kpis.rented_out) }}</div><div class="kpi-label">Rented Out</div></div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="kpi-card kpi-purple"><div class="kpi-icon"><i class="fas fa-list"></i></div><div class="kpi-value">{{ kpis.total_tool_types }}</div><div class="kpi-label">Tool Types</div></div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="kpi-card kpi-teal"><div class="kpi-icon"><i class="fas fa-cart-plus"></i></div><div class="kpi-value small">{{ "{:,.0f}".format(kpis.purchase_value) }}</div><div class="kpi-label">Purchased ({{ "%g"|format(kpis.purchased_qty) }} pcs)</div></div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="kpi-card kpi-red"><div class="kpi-icon"><i class="fas fa-trash-can"></i></div><div class="kpi-value small">{{ "{:,.0f}".format(kpis.scrapped_value) }}</div><div class="kpi-label">Scrapped ({{ "%g"|format(kpis.scrapped_qty) }} pcs)</div></div>
+    </div>
+</div>
+
+<div class="row g-3 mt-3">
+    {# ------------------------------------------------- LEFT: create + cats -- #}
+    <div class="col-xl-4">
+        <div class="card hdc-card" id="addToolCard">
+            <div class="card-header hdc-card-header"><i class="fas fa-plus me-2"></i>Add New Tool / Category</div>
+            <div class="card-body">
+                <form method="POST" class="mb-3 pb-3 border-bottom" id="newCategoryForm" data-hdc-dialog>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="add_category">
+                    <label class="form-label">New Category</label>
+                    <div class="input-group">
+                        <input type="text" name="category_name" class="form-control" placeholder="e.g. Shuttering, Scaffolding, Power Tools">
+                        <button class="btn btn-outline-secondary" type="submit">Add Category</button>
+                    </div>
+                    <small class="text-muted">Created categories are selected for the tool form below automatically.</small>
+                </form>
+
+                <form method="POST" id="addToolForm" enctype="multipart/form-data" data-hdc-dialog>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="add_tool">
+                    <div class="row g-2">
+                        <div class="col-8">
+                            <label class="form-label">Tool Name *</label>
+                            <input type="text" name="name" class="form-control" required placeholder="e.g. Jack Hammer, Vibrator">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Code (auto if empty)</label>
+                            <input type="text" name="tool_code" class="form-control" placeholder="TOOL-0001">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Tool type photo (optional)</label>
+                            <input type="file" name="tool_image" class="form-control" accept="image/*">
+                            <small class="text-muted">The picture of this kind of tool. Every serial piece
+                                (Shovel No 1, Shovel No 2, …) can carry its own photo afterwards — add them on
+                                the tool's position page. Images are automatically resized and converted to
+                                compact WebP format (max 640 px).</small>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="toolCategoryInput">Category</label>
+                            <input type="text" id="toolCategoryInput" class="form-control" placeholder="No Category (click arrow or search)"
+                                   autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"
+                                   data-hdc-combo="toolCategorySelect" data-hdc-combo-strict="true"
+                                   data-hdc-combo-toggle="true" data-hdc-combo-manual="true">
+                            <select name="category_id" id="toolCategorySelect" class="form-select d-none" data-hdc-combo-source>
+                                <option value="">No Category</option>
+                                {% for c in categories %}
+                                <option value="{{ c.id }}" {% if new_category==c.id %}selected{% endif %}>{{ c.name }}</option>
+                                {% endfor %}
+                                <option value="__new">＋ Create new category…</option>
+                            </select>
+                            <input type="text" name="new_category" id="toolNewCategory" class="form-control mt-2 d-none"
+                                   placeholder="Type the new category name">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Unit</label>
+                            <select name="unit" class="form-select">
+                                <option value="pcs">pcs</option>
+                                <option value="set">set</option>
+                                <option value="nos">nos</option>
+                                <option value="meter">meter</option>
+                                <option value="kg">kg</option>
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Condition</label>
+                            <select name="condition" class="form-select">
+                                <option value="good">Good</option>
+                                <option value="maintenance">Maintenance</option>
+                                <option value="damaged">Damaged</option>
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Opening Qty *</label>
+                            <input type="number" name="total_quantity" class="form-control" min="0" step="0.1" value="0" placeholder="50">
+                            <small class="text-muted">0 allowed — add stock later</small>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Purchase Cost / unit</label>
+                            <input type="number" name="purchase_cost" class="form-control" min="0" step="0.01">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Rental Rate / Day</label>
+                            <input type="number" name="rental_rate_per_day" class="form-control" min="0" step="0.01" placeholder="500">
+                        </div>
+
+                        <div class="col-12">
+                            <div class="border rounded-3 p-2 bg-light-subtle">
+                                <div class="small fw-bold text-muted mb-1"><i class="fas fa-hashtag me-1"></i>Serial Markings / Tool Numbers (auto-generated)</div>
+                                <small class="text-muted d-block mb-2">Every piece gets a serial marking like <strong>Shovel No 1</strong>, <strong>Shovel No 2</strong>. Customize start number or exact markings below (optional):</small>
+                                <div class="row g-2">
+                                    <div class="col-4">
+                                        <label class="form-label small mb-1">Start No</label>
+                                        <input type="number" name="serial_start_no" class="form-control form-control-sm" min="1" step="1" placeholder="1 (e.g. 5 → No 5)">
+                                    </div>
+                                    <div class="col-8">
+                                        <label class="form-label small mb-1">Custom Markings (comma-separated)</label>
+                                        <input type="text" name="custom_serials" class="form-control form-control-sm" placeholder="e.g. Shovel No 5, Shovel No 6">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="border rounded-3 p-2 bg-light-subtle">
+                                <div class="small fw-bold text-muted mb-2"><i class="fas fa-receipt me-1"></i>Opening purchase (optional)</div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        {{ combo_field('supplier', 'toolSupplier',
+                                           known_suppliers, label='Supplier',
+                                           label_class='form-label small mb-1',
+                                           input_class='form-control form-control-sm',
+                                           placeholder='Search or click arrow…',
+                                           hint='Not in the list? Just type the new name.',
+                                           max_items=60, toggle=true) }}
+                                    </div>
+                                    <div class="col-3">
+                                        <label class="form-label small mb-1">Date</label>
+                                        <input type="date" name="purchase_date" class="form-control form-control-sm" value="{{ today }}">
+                                    </div>
+                                    <div class="col-3">
+                                        <label class="form-label small mb-1">Bill No</label>
+                                        <input type="text" name="purchase_reference" class="form-control form-control-sm">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Description</label>
+                            <textarea name="description" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-mint w-100"><i class="fas fa-plus me-1"></i>Add Tool to Inventory</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card hdc-card mt-3">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-tags me-2"></i>Categories</span>
+                <span class="badge bg-secondary">{{ categories|length }}</span>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for c in categories %}
+                <div class="list-group-item px-3 py-2">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <div>
+                            <strong>{{ c.name }}</strong>
+                            <span class="badge bg-light text-dark border ms-1">{{ category_tool_counts.get(c.id, 0) }} tool(s)</span>
+                        </div>
+                        <div class="d-flex gap-1">
+                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#catModal{{ c.id }}" title="Rename" aria-label="Rename"><i class="fas fa-pen"></i></button>
+                            <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#catDelModal{{ c.id }}" title="Delete" aria-label="Delete"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                {% else %}
+                <div class="list-group-item text-center text-muted py-3">No categories yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {# --------------------------------------------- RIGHT: inventory table -- #}
+    <div class="col-xl-8">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span><i class="fas fa-warehouse me-2"></i>Inventory — {% if all_tools_count is defined and tools|length != all_tools_count %}{{ tools|length }} of {{ all_tools_count }} tools{% else %}{{ tools|length }} tools{% endif %}</span>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button class="btn btn-sm btn-mint" id="openPurchaseModalBtn" data-bs-toggle="modal" data-bs-target="#purchaseModal"><i class="fas fa-cart-plus me-1"></i>Purchase Stock</button>
+                    <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#scrapModal"><i class="fas fa-trash-can me-1"></i>Scrap</button>
+                    <a href="{{ url_for('hdc_tool_rental_tracking') }}" class="btn btn-sm btn-outline-secondary">Tracking</a>
+                    <a href="{{ url_for('hdc_tool_rental') }}" class="btn btn-sm btn-outline-secondary">Rentals</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <form method="GET" class="row g-2" id="inventoryFilterForm">
+                    <div class="col-md-5">
+                        {{ combo_field('q', 'inventorySearch', inventory_search_options|default([]),
+                           label='Search — tool, code, or the site it sits on',
+                           label_class='form-label small mb-1',
+                           value=q or '',
+                           placeholder='Search or click arrow for all tools, codes, or sites…',
+                           empty_text='No matching tool or site — press Search for text match.',
+                           toggle=true) }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1" for="inventoryCategoryInput">Category</label>
+                        <input type="text" id="inventoryCategoryInput" class="form-control" placeholder="All Categories"
+                               autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"
+                               data-hdc-combo="inventoryCategorySelect" data-hdc-combo-strict="true"
+                               data-hdc-combo-toggle="true" data-hdc-combo-manual="true">
+                        <select name="category_id" id="inventoryCategorySelect" class="form-select d-none" data-hdc-combo-source>
+                            <option value="">All Categories</option>
+                            {% for c in categories %}
+                            <option value="{{ c.id }}" {% if selected_category==c.id %}selected{% endif %}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1" for="inventoryViewSelect">Show</label>
+                        <select name="view" id="inventoryViewSelect" class="form-select">
+                            <option value="all" {% if selected_view=='all' %}selected{% endif %}>All</option>
+                            <option value="out" {% if selected_view=='out' %}selected{% endif %}>Rented out</option>
+                            <option value="store" {% if selected_view=='store' %}selected{% endif %}>In store</option>
+                            <option value="attention" {% if selected_view=='attention' %}selected{% endif %}>Needs attention</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex gap-1 align-items-end">
+                        <button class="btn btn-mint" type="submit" title="Action" aria-label="Action"><i class="fas fa-search"></i></button>
+                        <a href="{{ url_for('hdc_tool_rental_inventory') }}" class="btn btn-outline-secondary">Reset</a>
+                    </div>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Tool</th>
+                            <th class="text-center">Owned</th>
+                            <th class="text-center">In Store</th>
+                            <th class="text-center">Rented</th>
+                            <th class="text-center">Serials</th>
+                            <th class="text-center" title="Total pieces ever bought">Purchased</th>
+                            <th class="text-center" title="Total pieces scrapped / lost">Scrapped</th>
+                            <th class="text-end">Rate/Day</th>
+                            <th class="text-center">Util.</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for r in tools %}
+                        {% set st = stock_stats|stock_lookup(r.tool_id) %}
+                        {% set sr = serial_lookup.get(r.tool_id) %}
+                        <tr {{ r|hdc_row_attrs }}>
+                            <td>{{ tool_photo_code(r.tool, r.name, r.code, can_edit=can_write_tools) }}</td>
+                            <td>
+                                {# One line for the photo dialog: what the picture is of. #}
+                                {% set photo_meta = r.category ~ ' · ' ~ r.unit ~ ' · ' ~ r.condition ~ ' · owns ' ~ ("%g"|format(r.owned_qty)) %}
+                                <div class="tool-photo-cell">
+                                    <div>
+                                        <strong>{{ r.name }}</strong>
+                                        <div><small class="text-muted">{{ r.category }} · {{ r.unit }}</small></div>
+                                    </div>
+                                </div>
+                                {% if r.tool.description %}<div><small class="text-muted">{{ r.tool.description }}</small></div>{% endif %}
+                                {% if r.unaccounted %}<span class="badge bg-danger" title="Owned ≠ store + out">off {{ "%+g"|format(r.variance) }}</span>{% endif %}
+                            </td>
+                            <td class="text-center fw-bold">{{ "%g"|format(r.owned_qty) }}</td>
+                            <td class="text-center"><span class="badge bg-success-subtle text-success border border-success-subtle">{{ "%g"|format(r.in_store_qty) }}</span></td>
+                            <td class="text-center">{% if r.out_qty > 0 %}<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">{{ "%g"|format(r.out_qty) }}</span>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                            <td class="text-center">
+                                {% if sr %}
+                                <div class="d-flex gap-1 justify-content-center">
+                                    <span class="badge bg-success-subtle text-success border" title="In Store">{{ sr.in_store }}</span>
+                                    <span class="badge bg-warning-subtle text-warning border" title="Rented">{{ sr.rented }}</span>
+                                    <span class="badge bg-orange-subtle text-orange border" title="Maintenance">{{ sr.maintenance }}</span>
+                                    <span class="badge bg-danger-subtle text-danger border" title="Damaged/Lost">{{ sr.damaged + sr.lost }}</span>
+                                </div>
+                                <button class="btn btn-sm btn-outline-secondary btn-sm mt-1 serial-status-btn"
+                                        data-tool-id="{{ r.tool_id }}"
+                                        data-tool-name="{{ r.name }}"
+                                        data-serial-count="{{ sr.total_serials }}"
+                                        title="View serial status" aria-label="View serial status">
+                                    <i class="fas fa-qrcode"></i>
+                                </button>
+                                {# Every piece can carry its own picture: "3 of 5
+                                   photographed" says what is still missing. #}
+                                {% set pp = piece_photos.get(r.tool_id) %}
+                                {% if pp and pp[1] %}
+                                <a href="{{ url_for('hdc_tool_rental_tool_position', tool_id=r.tool_id) }}#pieces"
+                                   class="d-block mt-1 small text-decoration-none"
+                                   title="Photo of each serial piece of this tool">
+                                    <span class="badge {% if pp[0] >= pp[1] %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-light text-muted border{% endif %}">
+                                        <i class="fas fa-camera me-1"></i>{{ pp[0] }}/{{ pp[1] }}
+                                    </span>
+                                </a>
+                                {% endif %}
+                                {% else %}
+                                <span class="text-muted small">–</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">{% if st.purchased_qty > 0 %}<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" title="{{ "{:,.0f}".format(st.purchase_value) }} PKR">{{ "%g"|format(st.purchased_qty) }}</span>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                            <td class="text-center">{% if st.scrapped_qty > 0 %}<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" title="Written off {{ "{:,.0f}".format(st.scrapped_value) }} PKR">{{ "%g"|format(st.scrapped_qty) }}</span>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                            <td class="text-end">{{ "{:,.0f}".format(r.rate_per_day or 0) }}</td>
+                            <td class="text-center">
+                                <div class="progress" style="height:8px; width:70px; margin:auto"><div class="progress-bar bg-success" style="width: {{ r.utilization_pct }}%"></div></div>
+                                <small>{{ "%.1f"|format(r.utilization_pct) }}%</small>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ url_for('hdc_tool_rental_tool_position', tool_id=r.tool_id) }}" class="btn btn-sm btn-outline-secondary" title="Position + history" aria-label="Position + history"><i class="fas fa-eye"></i></a>
+                                <button class="btn btn-sm btn-outline-success js-stock-btn" title="Purchase / add stock"
+                                        data-bs-toggle="modal" data-bs-target="#purchaseModal"
+                                        data-tool-id="{{ r.tool_id }}" data-tool-name="{{ r.name }}"
+                                        data-tool-unit="{{ r.unit }}" data-tool-cost="{{ r.tool.purchase_cost or 0 }}" aria-label="Purchase / add stock"><i class="fas fa-cart-plus"></i></button>
+                                <button class="btn btn-sm btn-outline-danger js-scrap-btn" title="Scrap / discard"
+                                        data-bs-toggle="modal" data-bs-target="#scrapModal"
+                                        data-tool-id="{{ r.tool_id }}" data-tool-name="{{ r.name }}"
+                                        data-tool-unit="{{ r.unit }}" aria-label="Scrap / discard"><i class="fas fa-trash-can"></i></button>
+                                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal{{ r.tool_id }}" title="Edit" aria-label="Edit"><i class="fas fa-edit"></i></button>
+                                {% if can_write_tools %}
+                                <button class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#delModal{{ r.tool_id }}" title="Archive" aria-label="Archive"><i class="fas fa-box-archive"></i></button>
+                                {% endif %}
+                            </td>
+                        </tr>
+
+                    {% else %}
+                        <tr><td colspan="11" class="text-center text-muted py-4">
+                            No tools match. Add your first tool on the left, or
+                            <a href="{{ url_for('hdc_tool_rental_inventory') }}">reset the filters</a>.
+                        </td></tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="hdc-empty-row">
+                            <td class="fw-bold">Totals ({{ tools|length }} shown)</td>
+                            <td></td>
+                            <td class="text-center fw-bold">{{ "%g"|format(tools|sum(attribute='owned_qty')) }}</td>
+                            <td class="text-center fw-bold">{{ "%g"|format(tools|sum(attribute='in_store_qty')) }}</td>
+                            <td class="text-center fw-bold">{{ "%g"|format(tools|sum(attribute='out_qty')) }}</td>
+                            <td class="text-center fw-bold">{{ "%g"|format(tools|sum(attribute='purchased_qty')) }}</td>
+                            <td class="text-center fw-bold">{{ "%g"|format(tools|sum(attribute='scrapped_qty')) }}</td>
+                            <td colspan="3"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+    {# Keep Bootstrap dialogs at the page root: .hdc-card backdrop-filter creates a stacking context. #}
+    {% for c in categories %}
+                <div class="modal fade" id="catModal{{ c.id }}" tabindex="-1">
+                  <div class="modal-dialog modal-sm">
+                    <div class="modal-content hdc-modal">
+                      <form method="POST" action="{{ url_for('hdc_tool_rental_category_edit', category_id=c.id) }}" data-hdc-dialog>
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <div class="modal-header"><h6 class="modal-title">Rename Category</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                        <div class="modal-body">
+                            <label class="form-label">Name</label>
+                            <input type="text" name="name" value="{{ c.name }}" class="form-control" required>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-mint">Save</button></div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="modal fade" id="catDelModal{{ c.id }}" tabindex="-1">
+                  <div class="modal-dialog modal-sm">
+                    <div class="modal-content hdc-modal">
+                      <form method="POST" action="{{ url_for('hdc_tool_rental_category_delete', category_id=c.id) }}" data-hdc-dialog>
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <div class="modal-header"><h6 class="modal-title">Delete Category?</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                        <div class="modal-body">
+                            Delete <strong>{{ c.name }}</strong>?
+                            {% if category_tool_counts.get(c.id, 0) > 0 %}
+                            <div class="alert alert-danger py-2 small mt-2 mb-0">
+                                {{ category_tool_counts.get(c.id, 0) }} tool(s) still use this category — move them first.
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger" {% if category_tool_counts.get(c.id, 0) > 0 %}disabled title="Move tools to another category first"{% endif %}>Delete</button></div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+    {% endfor %}
+
+{# Tool dialogs are also outside .hdc-card and outside the table DOM. #}
+{% for r in tools %}
+                        <!-- Edit Modal -->
+                        <div class="modal fade" id="editModal{{ r.tool_id }}" tabindex="-1">
+                          <div class="modal-dialog modal-lg">
+                            <div class="modal-content hdc-modal">
+                              <form method="POST" action="{{ url_for('hdc_tool_rental_tool_edit', tool_id=r.tool_id) }}" data-hdc-dialog>
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <div class="modal-header"><h6 class="modal-title">Edit {{ r.name }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                                <div class="modal-body row g-2">
+                                    {# The photo lives here too: a tool saved before the photo
+                                       field existed gets one without leaving the edit dialog. #}
+                                    <div class="col-12">
+                                        <div class="border rounded-3 p-2 bg-light-subtle tool-photo-cell align-items-start">
+                                            {{ tool_photo_thumb(r.tool, r.name, r.code,
+                                                                r.category ~ ' · ' ~ r.unit ~ ' · ' ~ r.condition,
+                                                                size=64, can_edit=can_write_tools) }}
+                                            <div class="small">
+                                                <div class="fw-bold text-muted mb-1"><i class="fas fa-camera me-1"></i>Tool photo</div>
+                                                <div class="text-muted mb-1">
+                                                    {% if tool_photo_url(r.tool) %}Saved — click the picture to see it full size.
+                                                    {% else %}No photo yet — add one so the storekeeper can recognise this tool.{% endif %}
+                                                </div>
+                                                {% if can_write_tools %}
+                                                <button type="button" class="btn btn-sm btn-outline-primary" data-tool-photo="edit"
+                                                        {{ photo_data(r.tool, r.name, r.code, '', can_write_tools) }}>
+                                                    <i class="fas fa-camera me-1" aria-hidden="true"></i>
+                                                    {% if tool_photo_url(r.tool) %}Change / remove photo{% else %}Add photo{% endif %}
+                                                </button>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-8"><label class="form-label">Name</label><input type="text" name="name" value="{{ r.name }}" class="form-control" required></div>
+                                    <div class="col-4"><label class="form-label">Code</label><input type="text" name="tool_code" value="{{ r.code }}" class="form-control"></div>
+                                    <div class="col-6">
+                                        <label class="form-label" for="editToolCategoryInput{{ r.tool_id }}">Category</label>
+                                        <input type="text" id="editToolCategoryInput{{ r.tool_id }}" class="form-control js-edit-tool-category-input"
+                                               placeholder="No Category" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"
+                                               data-hdc-combo="editToolCategorySelect{{ r.tool_id }}" data-hdc-combo-strict="true"
+                                               data-hdc-combo-toggle="true" data-hdc-combo-manual="true">
+                                        <select name="category_id" id="editToolCategorySelect{{ r.tool_id }}" class="form-select d-none" data-hdc-combo-source>
+                                            <option value="">No Category</option>
+                                            {% for c in categories %}<option value="{{ c.id }}" {% if r.tool.category_id==c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-3"><label class="form-label">Unit</label><input type="text" name="unit" value="{{ r.unit }}" class="form-control"></div>
+                                    <div class="col-3"><label class="form-label">Condition</label><select name="condition" class="form-select"><option value="good" {% if r.condition=='good' %}selected{% endif %}>Good</option><option value="maintenance" {% if r.condition=='maintenance' %}selected{% endif %}>Maintenance</option><option value="damaged" {% if r.condition=='damaged' %}selected{% endif %}>Damaged</option></select></div>
+                                    <div class="col-6"><label class="form-label">Total Qty Owned</label><input type="number" name="total_quantity" value="{{ r.owned_qty }}" class="form-control" step="0.1">
+                                        <small class="text-muted">Direct edits are logged as a stock adjustment — prefer Purchase / Scrap for real events.</small></div>
+                                    <div class="col-6"><label class="form-label">Purchase Cost</label><input type="number" name="purchase_cost" value="{{ r.tool.purchase_cost or 0 }}" class="form-control" step="0.01"></div>
+                                    <div class="col-6"><label class="form-label">Rate/Day</label><input type="number" name="rental_rate_per_day" value="{{ r.rate_per_day or 0 }}" class="form-control" step="0.01"></div>
+                                    <div class="col-6"><label class="form-label">Status</label><select name="status" class="form-select"><option value="active" {% if r.status=='active' %}selected{% endif %}>Active</option><option value="maintenance" {% if r.status=='maintenance' %}selected{% endif %}>Maintenance</option><option value="retired" {% if r.status=='retired' %}selected{% endif %}>Retired</option></select></div>
+                                    <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2">{{ r.tool.description or '' }}</textarea></div>
+                                </div>
+                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-mint">Save</button></div>
+                              </form>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Archive Modal -->
+                        <div class="modal fade" id="delModal{{ r.tool_id }}" tabindex="-1">
+                          <div class="modal-dialog modal-sm">
+                            <div class="modal-content hdc-modal">
+                              <form method="POST" action="{{ url_for('hdc_tool_rental_tool_delete', tool_id=r.tool_id) }}" data-hdc-dialog>
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <div class="modal-header"><h6 class="modal-title">Archive Tool?</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                                <div class="modal-body">
+                                    Archive <strong>{{ r.name }}</strong> ({{ r.code }})? It leaves the inventory list, the
+                                    pickers, the KPIs and the live registers; its purchase and write-off history stays
+                                    reachable under <em>Reports → Archived tools</em>, where it can be restored.
+                                    <label class="form-label mt-2 mb-1" for="voidReason{{ r.tool_id }}">Reason (optional)</label>
+                                    <input type="text" class="form-control form-control-sm" id="voidReason{{ r.tool_id }}"
+                                           name="void_reason" maxlength="200" placeholder="e.g. written off, replaced by …">
+                                    {% if r.out_qty > 0 %}<div class="alert alert-warning py-2 small mt-2 mb-0">{{ "%g"|format(r.out_qty) }} still rented out — archive is blocked until returned.</div>{% endif %}
+                                </div>
+                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger">Archive</button></div>
+                              </form>
+                            </div>
+                          </div>
+                        </div>
+
+{% endfor %}
+
+{# ------------------------------------------------ serial status modal -- #}
+<div class="modal fade" id="serialStatusModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content hdc-modal">
+      <div class="modal-header">
+        <h6 class="modal-title" id="serialStatusModalTitle">Serial Status</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="serialStatusModalBody">
+        <div class="text-center py-4">
+            <div class="spinner-border text-mint" role="status"></div>
+            <p class="text-muted mt-2">Loading serial information...</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ------------------------------------------------ shared stock modals -- #}
+{{ purchase_modal('purchaseModal', all_tool_models|default(tools|map(attribute='tool')|list), None, today, known_suppliers, categories) }}
+{{ scrap_modal('scrapModal', all_tool_models|default(tools|map(attribute='tool')|list), None, today, scrap_reasons) }}
+
+{# ---------------------------------------------- tool photo viewer + saver -- #}
+{% set tool_photo_can_edit = can_write_tools %}
+{% include "tool_rental/_tool_photo_dialogs.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/pages/tool_photos.js') }}?v={{ hdc_asset_stamp }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Keep the named selects as the submitted values; the visible inputs search their options.
+    if (window.HDCComboList) {
+        window.HDCComboList.attach('toolCategoryInput', 'toolCategorySelect', {
+            includeEmpty: true, strict: true, showToggle: true, emptyText: 'No matching categories'
+        });
+        window.HDCComboList.attach('inventoryCategoryInput', 'inventoryCategorySelect', {
+            includeEmpty: true, strict: true, showToggle: true, emptyText: 'No matching categories'
+        });
+        document.querySelectorAll('.js-edit-tool-category-input').forEach(function (input) {
+            window.HDCComboList.attach(input, document.getElementById(input.id.replace('Input', 'Select')), {
+                includeEmpty: true, strict: true, showToggle: true, emptyText: 'No matching categories'
+            });
+        });
+    }
+
+    // Filter form: picking from the searchable list-style combos or changing
+    // Show submits immediately so the operator does not need a second click.
+    var filterForm = document.getElementById('inventoryFilterForm');
+    if (filterForm) {
+        var invSearchSelect = document.getElementById('inventorySearch');
+        var invSearchInput = document.getElementById('inventorySearchInput');
+        var invCatSelect = document.getElementById('inventoryCategorySelect');
+        var invCatInput = document.getElementById('inventoryCategoryInput');
+        var invViewSelect = document.getElementById('inventoryViewSelect');
+        var initialCat = invCatSelect ? invCatSelect.value : '';
+        if (invSearchSelect && invSearchInput) {
+            invSearchSelect.addEventListener('change', function () {
+                if (invSearchSelect.value && document.activeElement === invSearchInput) {
+                    filterForm.submit();
+                }
+            });
+        }
+        if (invCatSelect) {
+            invCatSelect.addEventListener('change', function () {
+                if (invCatSelect.value !== initialCat &&
+                    (!invCatInput || document.activeElement === invCatInput)) {
+                    filterForm.submit();
+                }
+            });
+        }
+        if (invViewSelect) {
+            invViewSelect.addEventListener('change', function () {
+                filterForm.submit();
+            });
+        }
+    }
+
+    // "+ Create new category…" inside the tool form keeps the user in one flow.
+    var catSelect = document.getElementById('toolCategorySelect');
+    var catInput = document.getElementById('toolNewCategory');
+    var catSearch = document.getElementById('toolCategoryInput');
+    if (catSelect && catInput) {
+        function syncNewCategory() {
+            var isNew = catSelect.value === '__new';
+            catInput.classList.toggle('d-none', !isNew);
+            catInput.required = isNew;
+            if (isNew) catInput.focus();
+            else catInput.value = '';
+        }
+        catSelect.addEventListener('change', syncNewCategory);
+        // Typing a different search clears the combo selection; do not leave
+        // the new-category field visible/required if the user changes their mind.
+        if (catSearch) catSearch.addEventListener('input', function () {
+            if (catInput.required) syncNewCategory();
+        });
+        syncNewCategory();
+    }
+    {% if focus == 'tool' %}
+    var card = document.getElementById('addToolCard');
+    if (card) { card.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+    {% endif %}
+
+    // ── Multi-item + On-the-Fly Purchase Stock modal ─────────────────────
+    var purchaseModalEl = document.getElementById('purchaseModal');
+    var purchaseLinesWrap = document.getElementById('purchaseModalLines');
+    var purchaseLineTpl = document.getElementById('purchaseModalLineTemplate');
+    var purchaseAddExistingBtn = document.getElementById('purchaseModalAddExistingBtn');
+    var purchaseAddOnFlyBtn = document.getElementById('purchaseModalAddOnFlyBtn');
+    var purchaseGrandEl = document.getElementById('purchaseModalGrandTotal');
+    var purchaseCountEl = document.getElementById('purchaseModalItemCount');
+    var purchaseRowSeq = 0;
+    var openedFromRowBtn = false;
+
+    function purchaseLines() {
+        return purchaseLinesWrap
+            ? Array.prototype.slice.call(purchaseLinesWrap.querySelectorAll('.js-purchase-line'))
+            : [];
+    }
+
+    function updatePurchaseTotals() {
+        var grand = 0;
+        var activeCount = 0;
+        purchaseLines().forEach(function (row) {
+            var mode = (row.querySelector('.js-row-mode') || {}).value || 'existing';
+            var sel = row.querySelector('.js-purchase-tool-select');
+            var newName = row.querySelector('.js-new-tool-name');
+            var qtyEl = row.querySelector('.js-purchase-qty');
+            var costEl = row.querySelector('.js-purchase-cost');
+            var lineEl = row.querySelector('.js-purchase-line-total');
+            var qty = parseFloat(qtyEl ? qtyEl.value : '') || 0;
+            var costRaw = costEl ? costEl.value.trim() : '';
+            var cost = costRaw !== '' ? (parseFloat(costRaw) || 0) : 0;
+            if (costRaw === '' && mode === 'existing' && sel && sel.value) {
+                var opt = sel.options[sel.selectedIndex];
+                cost = opt ? (parseFloat(opt.getAttribute('data-cost') || '0') || 0) : 0;
+            }
+            var lineTotal = (qty > 0 && cost > 0) ? (qty * cost) : 0;
+            if (lineEl) {
+                lineEl.value = lineTotal.toLocaleString('en-PK', { maximumFractionDigits: 2 });
+            }
+            var hasItem = mode === 'on_fly'
+                ? !!(newName && newName.value.trim())
+                : !!(sel && sel.value);
+            if (hasItem || qty > 0) activeCount += 1;
+            grand += lineTotal;
+        });
+        if (purchaseGrandEl) {
+            purchaseGrandEl.textContent = grand.toLocaleString('en-PK', { maximumFractionDigits: 2 });
+        }
+        if (purchaseCountEl) {
+            purchaseCountEl.textContent = activeCount + (activeCount === 1 ? ' item' : ' items');
+        }
+    }
+
+    function switchPurchaseRowMode(row, mode, prefillName) {
+        var modeInput = row.querySelector('.js-row-mode');
+        var existingBlock = row.querySelector('.js-existing-block');
+        var onFlyBlock = row.querySelector('.js-onfly-block');
+        var toolSelect = row.querySelector('.js-purchase-tool-select');
+        var toolInput = row.querySelector('.js-purchase-tool-input');
+        var newName = row.querySelector('.js-new-tool-name');
+        var costEl = row.querySelector('.js-purchase-cost');
+        var isOnFly = mode === 'on_fly';
+
+        if (modeInput) modeInput.value = isOnFly ? 'on_fly' : 'existing';
+        if (existingBlock) existingBlock.classList.toggle('d-none', isOnFly);
+        if (onFlyBlock) onFlyBlock.classList.toggle('d-none', !isOnFly);
+
+        if (isOnFly) {
+            var carried = (prefillName !== undefined ? String(prefillName) : (toolInput ? toolInput.value : '')).trim();
+            if (toolSelect) {
+                toolSelect.value = '';
+                toolSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (toolInput) toolInput.value = '';
+            if (costEl && costEl.dataset.autoFilled === '1') {
+                costEl.value = '';
+                costEl.placeholder = '0.00';
+                costEl.dataset.autoFilled = '0';
+            }
+            if (newName) {
+                if (carried && !newName.value.trim()) newName.value = carried;
+                newName.focus();
+            }
+        } else {
+            if (newName) newName.value = '';
+            var rateEl = row.querySelector('.js-new-tool-rate');
+            if (rateEl) rateEl.value = '';
+            if (toolInput) toolInput.focus();
+        }
+        updatePurchaseTotals();
+    }
+
+    function clearPurchaseRow(row) {
+        var sel = row.querySelector('.js-purchase-tool-select');
+        var inp = row.querySelector('.js-purchase-tool-input');
+        if (sel) {
+            sel.value = '';
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (inp) inp.value = '';
+        row.querySelectorAll('.js-new-tool-name, .js-new-tool-rate, .js-purchase-qty, .js-purchase-cost, .js-serial-start, .js-custom-serials')
+            .forEach(function (el) { el.value = ''; });
+        var costEl = row.querySelector('.js-purchase-cost');
+        if (costEl) {
+            costEl.placeholder = '0.00';
+            costEl.dataset.autoFilled = '0';
+        }
+        var catSel = row.querySelector('.js-new-tool-cat');
+        if (catSel) catSel.selectedIndex = 0;
+        var unitSel = row.querySelector('.js-new-tool-unit');
+        if (unitSel) unitSel.value = 'pcs';
+        switchPurchaseRowMode(row, 'existing', '');
+    }
+
+    function bindPurchaseRow(row, isInitialRow) {
+        var input = row.querySelector('.js-purchase-tool-input');
+        var select = row.querySelector('.js-purchase-tool-select');
+        var qtyEl = row.querySelector('.js-purchase-qty');
+        var costEl = row.querySelector('.js-purchase-cost');
+
+        if (!isInitialRow && input && select) {
+            purchaseRowSeq += 1;
+            var selectId = 'purchaseModalTool_' + purchaseRowSeq;
+            var inputId = selectId + 'Input';
+            select.id = selectId;
+            input.id = inputId;
+            input.setAttribute('data-hdc-combo', selectId);
+            var lbl = row.querySelector('.js-existing-block label');
+            if (lbl) lbl.setAttribute('for', inputId);
+        }
+
+        if (window.HDCComboList && input && select && !input.__hdcCombo) {
+            var handle = window.HDCComboList.attach(input, select, {
+                strict: true,
+                showToggle: true,
+                emptyText: 'No matching tool — click below to add on the fly.',
+                addLabel: '＋ Add new tool on the fly…',
+                onAdd: function (inp) {
+                    switchPurchaseRowMode(row, 'on_fly', inp ? inp.value : '');
+                }
+            });
+            input.__hdcCombo = handle;
+            row._comboHandle = handle;
+        }
+
+        if (select) {
+            select.addEventListener('change', function () {
+                var opt = select.options[select.selectedIndex];
+                var defaultCost = opt && select.value ? (parseFloat(opt.getAttribute('data-cost') || '0') || 0) : 0;
+                if (costEl) {
+                    costEl.placeholder = defaultCost > 0 ? String(defaultCost) : '0.00';
+                    if (costEl.value.trim() === '' || costEl.dataset.autoFilled === '1') {
+                        costEl.value = defaultCost > 0 ? String(defaultCost) : '';
+                        costEl.dataset.autoFilled = defaultCost > 0 ? '1' : '0';
+                    }
+                }
+                updatePurchaseTotals();
+            });
+        }
+        if (costEl) {
+            costEl.addEventListener('input', function () {
+                costEl.dataset.autoFilled = '0';
+                updatePurchaseTotals();
+            });
+        }
+        if (qtyEl) qtyEl.addEventListener('input', updatePurchaseTotals);
+        var newNameEl = row.querySelector('.js-new-tool-name');
+        if (newNameEl) newNameEl.addEventListener('input', updatePurchaseTotals);
+
+        var onFlyBtn = row.querySelector('.js-switch-on-fly');
+        if (onFlyBtn) {
+            onFlyBtn.addEventListener('click', function () {
+                switchPurchaseRowMode(row, 'on_fly', input ? input.value : '');
+            });
+        }
+        var existingBtn = row.querySelector('.js-switch-existing');
+        if (existingBtn) {
+            existingBtn.addEventListener('click', function () {
+                switchPurchaseRowMode(row, 'existing', '');
+            });
+        }
+        var removeBtn = row.querySelector('.js-purchase-remove');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', function () {
+                var all = purchaseLines();
+                if (all.length <= 1) {
+                    clearPurchaseRow(row);
+                    return;
+                }
+                if (row._comboHandle) row._comboHandle.destroy();
+                row.remove();
+                updatePurchaseTotals();
+            });
+        }
+    }
+
+    function addPurchaseRow(mode) {
+        if (!purchaseLinesWrap || !purchaseLineTpl) return null;
+        var frag = purchaseLineTpl.content.cloneNode(true);
+        var row = frag.querySelector('.js-purchase-line');
+        purchaseLinesWrap.appendChild(frag);
+        bindPurchaseRow(row, false);
+        if (mode === 'on_fly') {
+            switchPurchaseRowMode(row, 'on_fly', '');
+        } else {
+            var inp = row.querySelector('.js-purchase-tool-input');
+            if (inp) inp.focus();
+        }
+        updatePurchaseTotals();
+        return row;
+    }
+
+    function resetPurchaseRowsToSingle() {
+        var rows = purchaseLines();
+        rows.slice(1).forEach(function (r) {
+            if (r._comboHandle) r._comboHandle.destroy();
+            r.remove();
+        });
+        if (rows[0]) clearPurchaseRow(rows[0]);
+        updatePurchaseTotals();
+    }
+
+    purchaseLines().forEach(function (row, idx) { bindPurchaseRow(row, idx === 0); });
+    updatePurchaseTotals();
+
+    if (purchaseAddExistingBtn) {
+        purchaseAddExistingBtn.addEventListener('click', function () { addPurchaseRow('existing'); });
+    }
+    if (purchaseAddOnFlyBtn) {
+        purchaseAddOnFlyBtn.addEventListener('click', function () { addPurchaseRow('on_fly'); });
+    }
+
+    if (window.hdcDialog && document.getElementById('purchaseModalForm')) {
+        window.hdcDialog.beforeSave('purchaseModalForm', function () {
+            var problems = [];
+            var complete = 0;
+            var seenTools = {};
+            var seenNames = {};
+            purchaseLines().forEach(function (row, index) {
+                var lineNo = index + 1;
+                var mode = (row.querySelector('.js-row-mode') || {}).value || 'existing';
+                var sel = row.querySelector('.js-purchase-tool-select');
+                var inp = row.querySelector('.js-purchase-tool-input');
+                var newName = row.querySelector('.js-new-tool-name');
+                var qtyEl = row.querySelector('.js-purchase-qty');
+                var costEl = row.querySelector('.js-purchase-cost');
+                var serialsEl = row.querySelector('.js-custom-serials');
+
+                var hasTool = !!(sel && sel.value);
+                var nameVal = newName ? newName.value.trim() : '';
+                var qtyRaw = qtyEl ? qtyEl.value.trim() : '';
+                var costRaw = costEl ? costEl.value.trim() : '';
+                var serialsRaw = serialsEl ? serialsEl.value.trim() : '';
+                var qtyVal = parseFloat(qtyRaw) || 0;
+
+                if (mode === 'on_fly') {
+                    if (!nameVal && !qtyRaw && !costRaw && !serialsRaw) return;
+                    if (!nameVal) {
+                        problems.push({ message: 'Item ' + lineNo + ': enter the new tool name.', focus: newName });
+                        return;
+                    }
+                    if (qtyVal <= 0 && !serialsRaw) {
+                        problems.push({ message: 'Item ' + lineNo + ': enter a quantity greater than 0.', focus: qtyEl });
+                        return;
+                    }
+                    if (costRaw !== '' && parseFloat(costRaw) < 0) {
+                        problems.push({ message: 'Item ' + lineNo + ': unit price cannot be negative.', focus: costEl });
+                        return;
+                    }
+                    var nameKey = nameVal.toLowerCase();
+                    if (seenNames[nameKey]) {
+                        problems.push({
+                            message: 'Item ' + lineNo + ' repeats "' + nameVal + '" from item ' + seenNames[nameKey] + ' — combine quantities on one line.',
+                            focus: newName
+                        });
+                        return;
+                    }
+                    seenNames[nameKey] = lineNo;
+                    complete += 1;
+                } else {
+                    if (!hasTool && !qtyRaw && !costRaw && !serialsRaw) return;
+                    if (!hasTool) {
+                        problems.push({
+                            message: 'Item ' + lineNo + ': pick an existing tool from the list, or click "On the fly (new tool)".',
+                            focus: inp || sel
+                        });
+                        return;
+                    }
+                    if (qtyVal <= 0 && !serialsRaw) {
+                        problems.push({ message: 'Item ' + lineNo + ': enter a quantity greater than 0.', focus: qtyEl });
+                        return;
+                    }
+                    if (costRaw !== '' && parseFloat(costRaw) < 0) {
+                        problems.push({ message: 'Item ' + lineNo + ': unit price cannot be negative.', focus: costEl });
+                        return;
+                    }
+                    if (seenTools[sel.value]) {
+                        problems.push({
+                            message: 'Item ' + lineNo + ' repeats the same tool chosen on item ' + seenTools[sel.value] + ' — combine quantities on one line.',
+                            focus: inp || sel
+                        });
+                        return;
+                    }
+                    seenTools[sel.value] = lineNo;
+                    complete += 1;
+                }
+            });
+            if (!complete && !problems.length) {
+                var firstRow = purchaseLines()[0];
+                problems.push({
+                    message: 'Add at least one tool (existing or on the fly) with a quantity greater than 0.',
+                    focus: firstRow ? (firstRow.querySelector('.js-purchase-tool-input') || firstRow.querySelector('.js-new-tool-name')) : null
+                });
+            }
+            return problems;
+        });
+    }
+
+    // Row buttons pre-fill the shared Purchase / Scrap modals.
+    function preselect(modalId, button) {
+        var modal = document.getElementById(modalId);
+        if (!modal) return;
+        if (modalId === 'purchaseModal') {
+            openedFromRowBtn = true;
+            resetPurchaseRowsToSingle();
+        }
+        var select = modal.querySelector('select[name="tool_id"]');
+        if (select && button.dataset.toolId) {
+            select.value = button.dataset.toolId;
+            select.dispatchEvent(new Event('change', {bubbles:true}));
+        }
+        var qty = modal.querySelector('input[name="qty"]');
+        if (qty) { qty.value = ''; }
+        if (modalId === 'purchaseModal') updatePurchaseTotals();
+    }
+    var openPurchaseHeaderBtn = document.getElementById('openPurchaseModalBtn');
+    if (openPurchaseHeaderBtn) {
+        openPurchaseHeaderBtn.addEventListener('click', function () {
+            if (openedFromRowBtn) {
+                openedFromRowBtn = false;
+                resetPurchaseRowsToSingle();
+            }
+        });
+    }
+    document.querySelectorAll('.js-stock-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () { preselect('purchaseModal', btn); });
+    });
+    document.querySelectorAll('.js-scrap-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () { preselect('scrapModal', btn); });
+    });
+
+    // Serial status modal handler
+    var serialStatusModal = document.getElementById('serialStatusModal');
+    var serialStatusBody = document.getElementById('serialStatusModalBody');
+    var serialStatusTitle = document.getElementById('serialStatusModalTitle');
+
+    function showSerialStatus(toolId, toolName, serialCount) {
+        serialStatusTitle.textContent = 'Serial Markings: ' + toolName;
+        serialStatusBody.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-mint" role="status"></div><p class="text-muted mt-2">Loading serial markings...</p></div>';
+        serialStatusModal.querySelector('.modal-dialog').classList.add('modal-lg');
+        var bsModal = bootstrap.Modal.getOrCreateInstance(serialStatusModal);
+        bsModal.show();
+
+        // Fetch full serial list & summary from API
+        fetch('/hdc/api/tool-rental/tools/' + toolId + '/summary')
+            .then(response => response.json())
+            .then(data => {
+                if (data && !data.error) {
+                    renderSerialStatus(toolId, toolName, data);
+                } else {
+                    serialStatusBody.innerHTML = '<div class="alert alert-info">No serial information available for this tool.</div>';
+                }
+            })
+            .catch(err => {
+                serialStatusBody.innerHTML = '<div class="alert alert-danger">Error loading serial data: ' + err.message + '</div>';
+            });
+    }
+
+    function renderSerialStatus(toolId, toolName, data) {
+        let html = '';
+        const serials = data.serials || [];
+        const total = serials.length;
+        const inStore = data.in_store || 0;
+        const rented = data.rented || 0;
+
+        html += '<div class="row g-3 mb-3">';
+        html += '<div class="col-6 col-md-4"><div class="card hdc-card border-0"><div class="card-body text-center py-2"><small class="text-muted d-block">Total Markings</small><h5 class="mb-0">' + total + '</h5></div></div></div>';
+        html += '<div class="col-6 col-md-4"><div class="card hdc-card border-success border-0"><div class="card-body text-center py-2"><small class="text-success d-block">In Store (Available)</small><h5 class="mb-0">' + inStore + '</h5></div></div></div>';
+        html += '<div class="col-6 col-md-4"><div class="card hdc-card border-warning border-0"><div class="card-body text-center py-2"><small class="text-warning d-block">Out of Store (At Site)</small><h5 class="mb-0">' + rented + '</h5></div></div></div>';
+        html += '</div>';
+
+        html += '<div class="d-flex justify-content-between align-items-center mb-2">';
+        html += '<span class="fw-semibold small"><i class="fas fa-hashtag me-1"></i>Individual Tool No / Serial Markings</span>';
+        html += '<a href="/hdc/tool-rental/inventory/' + toolId + '/serials/create" class="btn btn-sm btn-outline-primary"><i class="fas fa-sliders me-1"></i>Manage / Add Serial Markings</a>';
+        html += '</div>';
+
+        html += '<div class="card hdc-card mb-3"><div class="card-body p-0"><div class="table-responsive" style="max-height:360px; overflow-y:auto;"><table class="table table-sm mb-0 align-middle"><thead><tr><th>Tool No / Serial Marking</th><th>Availability</th><th>Current Location</th><th>Condition</th></tr></thead><tbody>';
+
+        if (total === 0) {
+            html += '<tr><td colspan="4" class="text-center text-muted py-3">No serial markings yet.</td></tr>';
+        } else {
+            serials.forEach(function(s) {
+                const badgeCls = s.is_in_store ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+                const availLabel = s.is_in_store ? 'In Store' : 'Out of Store';
+                html += '<tr>';
+                html += '<td><span class="badge bg-dark">' + s.serial_number + '</span></td>';
+                html += '<td><span class="badge ' + badgeCls + '">' + availLabel + '</span></td>';
+                html += '<td>' + (s.current_location || 'Warehouse / Store') + '</td>';
+                html += '<td><span class="badge bg-light text-dark border">' + (s.condition || 'good') + '</span></td>';
+                html += '</tr>';
+            });
+        }
+
+        html += '</tbody></table></div></div></div>';
+        serialStatusBody.innerHTML = html;
+    }
+
+    // Handle serial status button clicks
+    document.querySelectorAll('.serial-status-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            showSerialStatus(
+                btn.dataset.toolId,
+                btn.dataset.toolName,
+                btn.dataset.serialCount
+            );
+        });
+    });
+
+    // Global function for create serials (can be called from modal)
+    window.createSerials = function(toolId, toolName) {
+        if (confirm('Create serial-numbered pieces for ' + toolName + '?')) {
+            // Redirect to a serial creation flow
+            window.location.href = '/hdc/tool-rental/inventory/' + toolId + '/serials/create';
+        }
+    };
+});
+</script>
+{% endblock %}

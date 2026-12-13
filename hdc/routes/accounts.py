@@ -222,7 +222,7 @@ def register(app):
                             label = 'Loan Taken' if loan_effect == 'repay' else 'Loan Given'
                             flash(
                                 'No open loan for "%s" \u2014 record it as %s first '
-                                '(or open it in Accounts \u2192 Loans), then book the %s.'
+                                '(or open it in Accounts \u2192 Loans at /hdc/accounts/loans), then book the %s.'
                                 % (loan_party, label,
                                    'repayment' if loan_effect == 'repay' else 'recovery'),
                                 'danger')

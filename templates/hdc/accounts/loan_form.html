@@ -1,0 +1,112 @@
+{% extends "shared/base.html" %}
+{% block title %}Open Loan — Accounts{% endblock %}
+{% block page_heading %}Open Loan{% endblock %}
+
+{% block content %}
+{#
+  Open a loan.  This form only collects the terms: hdc.services.loans.create_loan
+  validates them and posts the opening movement through the Cash Flow register,
+  so the cash and the loan ledger are written together or not at all.
+#}
+<div class="acc-page-header">
+    <div>
+        <h2><i class="fas fa-handshake-angle me-2"></i>Open a Loan</h2>
+        <div class="acc-subtitle">
+            Money we take becomes a payable; money we give becomes a receivable. Either way the cash
+            moves through the account you choose here and is posted to Accounts immediately.
+        </div>
+    </div>
+    <div class="acc-toolbar">
+        <a href="{{ url_for('hdc_loans') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Loan book
+        </a>
+    </div>
+</div>
+
+<form method="post" action="{{ url_for('hdc_loan_new') }}" class="card hdc-card">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="loanDirection">Direction <span class="text-danger">*</span></label>
+                <select class="form-select" id="loanDirection" name="direction" required>
+                    <option value="">Choose…</option>
+                    <option value="received" {% if form.direction == 'received' %}selected{% endif %}>
+                        Loan taken — we received the money
+                    </option>
+                    <option value="given" {% if form.direction == 'given' %}selected{% endif %}>
+                        Loan given — we handed the money out
+                    </option>
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="loanParty">Party <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="loanParty" name="party_name"
+                       value="{{ form.party_name or '' }}" required
+                       placeholder="Person, bank or supplier" autocomplete="off">
+                <div class="form-text">A party record is created or reused automatically.</div>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="loanAccount">Money moved through <span class="text-danger">*</span></label>
+                <select class="form-select" id="loanAccount" name="account_id" required>
+                    <option value="">Choose cash / bank account…</option>
+                    {% for acc in accounts %}
+                        <option value="{{ acc.id }}"
+                            {% if form.account_id == acc.id|string %}selected{% endif %}>{{ acc.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="loanPrincipal">Principal <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="loanPrincipal" name="principal"
+                       value="{{ form.principal or '' }}" required inputmode="decimal" placeholder="0">
+                <div class="form-text">PKR. Cannot be changed later — record a movement instead.</div>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="loanStart">Start date</label>
+                <input type="date" class="form-control" id="loanStart" name="start_date"
+                       value="{{ form.start_date or '' }}">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="loanDue">Due date</label>
+                <input type="date" class="form-control" id="loanDue" name="due_date"
+                       value="{{ form.due_date or '' }}">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="loanRate">Interest % / year</label>
+                <input type="text" class="form-control" id="loanRate" name="interest_rate"
+                       value="{{ form.interest_rate or '' }}" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="loanPhone">Phone</label>
+                <input type="text" class="form-control" id="loanPhone" name="phone"
+                       value="{{ form.phone or '' }}">
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="loanPurpose">Purpose</label>
+                <input type="text" class="form-control" id="loanPurpose" name="purpose"
+                       value="{{ form.purpose or '' }}" maxlength="200"
+                       placeholder="What the money is for">
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="loanReference">Reference</label>
+                <input type="text" class="form-control" id="loanReference" name="reference"
+                       value="{{ form.reference or '' }}" maxlength="80"
+                       placeholder="Cheque, agreement or slip number">
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="loanNote">Note</label>
+                <textarea class="form-control" id="loanNote" name="note" rows="2"
+                          maxlength="500">{{ form.note or '' }}</textarea>
+            </div>
+        </div>
+    </div>
+    <div class="card-footer d-flex justify-content-end gap-2">
+        <a href="{{ url_for('hdc_loans') }}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-mint">
+            <i class="fas fa-floppy-disk me-1"></i>Open loan &amp; post to Accounts
+        </button>
+    </div>
+</form>
+{% endblock %}

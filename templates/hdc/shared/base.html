@@ -14,6 +14,10 @@
     <title>{% block title %}HDC ERP{% endblock %} - Hadi Design & Construction</title>
     <link href="/hdc_static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/hdc_static/vendor/fontawesome/css/all.min.css">
+    {# Design tokens (PRD C4).  Must load BEFORE hdc.css so the colour
+       variables hdc.css declares are available to anything reading them,
+       and additive: it defines variables only, never redefines a class. #}
+    <link rel="stylesheet" href="/hdc_static/css/tokens.css?v={{ hdc_asset_stamp }}">
     <link rel="stylesheet" href="/hdc_static/css/hdc.css?v={{ hdc_asset_stamp }}">
     {% if request.path.startswith('/hdc/accounts') %}
     <!-- Accounts & Shared Expenses styles — scoped to /hdc/accounts/** -->
@@ -68,7 +72,7 @@
     </noscript>
 </head>
 {% set current_permission_page = hdc_page_id_for_path(request.path) %}
-<body data-hdc-custom-access="{{ 'true' if current_user.permissions_json or current_user.record_scope_enabled else 'false' }}" data-hdc-page-write="{{ 'true' if hdc_page_allowed(current_permission_page, 'write') else 'false' }}">
+<body data-hdc-custom-access="{{ 'true' if current_user.permissions_json or current_user.record_scope_enabled else 'false' }}" data-hdc-page-write="{{ 'true' if hdc_page_allowed(current_permission_page, 'write') else 'false' }}"{% if focus is defined and focus %} data-tool-focus="{{ focus }}"{% endif %}>
 <style>
 body[data-hdc-custom-access="true"][data-hdc-page-write="false"] form[method="post"]:not([action="/hdc/logout"]),
 body[data-hdc-custom-access="true"][data-hdc-page-write="false"] form[method="POST"]:not([action="/hdc/logout"]) { display:none !important; }
@@ -104,87 +108,12 @@ body[data-hdc-custom-access="true"][data-hdc-page-write="false"] form[method="PO
            (/hdc/accounts/cashflow) still highlights the entry point it is
            reached from. #}
         {% set sidebar_role = (current_user.role or '')|trim|lower %}
-        {% set sidebar_sections = [
-            {'id': 'overview', 'label': 'Overview', 'icon': 'fa-gauge-high', 'roles': [], 'links': [
-                {'label': 'Dashboard', 'icon': 'fa-tachometer-alt', 'href': url_for('hdc_dashboard'), 'permission': 'dashboard',
-                 'match': ['/hdc/', '/hdc/kpi']},
-                {'label': 'Alerts', 'icon': 'fa-bell', 'href': url_for('hdc_alerts'), 'permission': 'alerts',
-                 'match': ['/hdc/alerts']},
-            ]},
-            {'id': 'projects', 'label': 'Projects & Estimation', 'icon': 'fa-project-diagram', 'roles': [], 'links': [
-                {'label': 'Projects', 'icon': 'fa-project-diagram', 'href': url_for('hdc_projects'),
-                 'match': ['/hdc/projects', '/hdc/cost-entries']},
-                {'label': 'Stages', 'icon': 'fa-layer-group', 'href': url_for('hdc_stage_overview'),
-                 'match': ['/hdc/stages', '/hdc/stage/']},
-                {'label': 'Estimation', 'icon': 'fa-calculator', 'href': url_for('hdc_estimation'),
-                 'match': ['/hdc/estimation']},
-                {'label': 'Project Estimation', 'icon': 'fa-list-check', 'href': url_for('hdc_project_estimation'),
-                 'match': ['/hdc/project-estimation', '/project-estimation']},
-            ]},
-            {'id': 'workforce', 'label': 'Workforce', 'icon': 'fa-people-group', 'roles': [], 'links': [
-                {'label': 'Subcontractors', 'icon': 'fa-hard-hat', 'href': url_for('hdc_subcontractors'),
-                 'match': ['/hdc/subcontractor']},
-                {'label': 'Workers', 'icon': 'fa-users-cog', 'href': url_for('hdc_workers'), 'permission': 'workers',
-                 'match': ['/hdc/workers']},
-                {'label': 'Labour Card', 'icon': 'fa-id-card', 'href': url_for('hdc_labour_card'), 'permission': 'labour_card',
-                 'note': 'worker card & payable', 'match': ['/hdc/labour-card']},
-                {'label': 'Trades', 'icon': 'fa-people-carry-box', 'href': url_for('hdc_trades'),
-                 'match': ['/hdc/trades']},
-                {'label': 'Timekeeping', 'icon': 'fa-calendar-check', 'href': url_for('hdc_attendance'),
-                 'match': ['/hdc/timekeeping', '/hdc/attendance']},
-                {'label': 'Payroll', 'icon': 'fa-money-check-dollar', 'href': url_for('hdc_payroll'),
-                 'match': ['/hdc/payroll']},
-            ]},
-            {'id': 'costs', 'label': 'Costs & Overheads', 'icon': 'fa-file-invoice-dollar', 'roles': [], 'links': [
-                {'label': 'Expenses', 'icon': 'fa-receipt', 'href': url_for('hdc_expenses'),
-                 'match': ['/hdc/expenses']},
-                {'label': 'Expense Categories', 'icon': 'fa-tags', 'href': url_for('hdc_expense_categories'),
-                 'match': ['/hdc/expense_categories']},
-                {'label': 'Office Management', 'icon': 'fa-building-user', 'href': url_for('hdc_office_management'),
-                 'match': ['/hdc/office-management']},
-                {'label': 'Personal Management', 'icon': 'fa-handshake', 'href': url_for('hdc_personal_management'),
-                 'match': ['/hdc/personal-management']},
-            ]},
-            {'id': 'materials', 'label': 'Materials & Tools', 'icon': 'fa-boxes-stacked', 'roles': [], 'links': [
-                {'label': 'Purchases', 'icon': 'fa-cart-flatbed', 'href': url_for('hdc_purchase_v2_page'),
-                 'match': ['/hdc/purchase-v2', '/hdc/purchases', '/hdc/materials', '/api/v2/purchase']},
-                {'label': 'HDC Tools', 'icon': 'fa-screwdriver-wrench', 'href': url_for('hdc_tool_rental_dashboard'),
-                 'match': ['/hdc/tool-rental']},
-            ]},
-            {'id': 'parties', 'label': 'Parties', 'icon': 'fa-user-group', 'roles': [], 'links': [
-                {'label': 'All Parties', 'icon': 'fa-address-book', 'href': url_for('hdc_parties'),
-                 'note': 'directory & ledger', 'match': ['/hdc/parties']},
-            ]},
-            {'id': 'reports', 'label': 'Reports', 'icon': 'fa-chart-line', 'roles': [], 'links': [
-                {'label': 'Reports', 'icon': 'fa-chart-bar', 'href': url_for('hdc_reports'),
-                 'match': ['/hdc/reports']},
-                {'label': 'Glance Report', 'icon': 'fa-gauge-high', 'href': url_for('hdc_reports_glance'),
-                 'match': ['/hdc/reports/glance']},
-            ]},
-            {'id': 'accounts', 'label': 'Accounts & Cash', 'icon': 'fa-wallet',
-             'roles': ['admin', 'accountant'], 'links': [
-                {'label': 'Accounts', 'icon': 'fa-wallet', 'href': url_for('hdc_accounts_hub'),
-                 'match': ['/hdc/accounts']},
-                {'label': 'Record Money', 'icon': 'fa-sack-dollar', 'href': url_for('hdc_money_center'),
-                 'match': ['/hdc/accounts/money-center']},
-                {'label': 'Transaction History', 'icon': 'fa-receipt', 'href': url_for('hdc_cashflow_register'),
-                 'admin_only': True, 'match': ['/hdc/accounts/cashflow/register']},
-                {'label': 'Shared Expenses', 'icon': 'fa-users-rectangle', 'href': url_for('hdc_shared_expenses'), 'permission': 'shared_expenses',
-                 'admin_only': True, 'match': ['/hdc/accounts/shared']},
-            ]},
-            {'id': 'administration', 'label': 'Administration', 'icon': 'fa-user-gear',
-             'roles': ['admin'], 'links': [
-                {'label': 'Users', 'icon': 'fa-user-shield', 'href': url_for('hdc_users'),
-                 'match': ['/hdc/users']},
-                {'label': 'Event Recorder', 'icon': 'fa-clipboard-list', 'href': url_for('hdc_event_recorder'),
-                 'match': ['/hdc/event-recorder']},
-                {'label': 'Settings', 'icon': 'fa-gear', 'href': url_for('hdc_settings'),
-                 'match': ['/hdc/settings']},
-            ]},
-        ] %}
-        {# Apply both the role ceiling and the explicit per-user page matrix.
-           Custom users may receive selected finance links; admin-only routes
-           remain admin-only regardless of the sidebar setting. #}
+        {# Navigation is data now, not a template literal: see
+           hdc/core/navigation.py.  The structure below is byte-for-byte the
+           same shape this template used to declare inline, so the rendering
+           loop, ordering, icons, notes, badges, role ceilings and longest-
+           prefix matching are all unchanged.  Tests can assert on it. #}
+        {% set sidebar_sections = hdc_nav_sections() %}
         {% set sidebar_visible = [] %}
         {% for section in sidebar_sections %}
             {% set role_can_see_section = (not section.roles or sidebar_role in section.roles or (current_user.permissions_json and section.id != 'administration')) %}

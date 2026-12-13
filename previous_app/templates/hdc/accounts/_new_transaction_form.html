@@ -1,0 +1,301 @@
+{# One simple money form, shared by Record Money and Transaction History. #}
+{% set sel = txn_selection or {} %}
+{% set v = txn_values or {} %}
+{% set dir = sel.get('direction') or '' %}
+{% set err = txn_error or '' %}
+{% set selected_rules = (category_rules or {}).get(sel.get('category_id'), {}) %}
+{% set more_has_values = v.get('party_name') or v.get('project_id') or v.get('subcategory_id') or v.get('subcategory_ids') or v.get('reference') or v.get('description') or v.get('note') or selected_rules.get('party_mode') == 'required' or selected_rules.get('project_mode') == 'required' %}
+{% set material_active = dir == 'out' and selected_rules.get('multiple_subcategories') %}
+
+{% macro txn_material_item_row(index, item, category_rows) %}
+<div class="hdc-txn-material-row" data-material-item-row data-row-index="{{ index }}">
+    <div class="hdc-field hdc-txn-material-picker">
+        <label class="form-label" for="txnMaterialItemInput{{ index }}">Material name <span class="hdc-req" aria-hidden="true">*</span></label>
+        <input type="text" id="txnMaterialItemInput{{ index }}" class="form-control"
+               data-material-input data-combo-input placeholder="Search material name"
+               autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list">
+        <select name="subcategory_ids" id="txnMaterialItemSelect{{ index }}"
+                class="form-select" data-material-select {% if material_active %}required{% else %}disabled{% endif %}>
+            <option value="">Choose material…</option>
+            {% for c in category_rows %}
+                {% for s in c.subcategories if s.is_active %}
+                <option value="{{ s.id }}" data-category="{{ c.id }}"
+                        {% if item.get('subcategory_id')|string == s.id|string %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            {% endfor %}
+        </select>
+    </div>
+    <div class="hdc-field">
+        <label class="form-label" for="txnMaterialQty{{ index }}">Quantity <span class="hdc-req" aria-hidden="true">*</span></label>
+        <input type="text" inputmode="decimal" name="material_quantities" id="txnMaterialQty{{ index }}"
+               data-material-detail="quantity" class="form-control" placeholder="e.g. 100" maxlength="24"
+               value="{{ item.get('quantity', '') }}" {% if material_active %}required{% else %}disabled{% endif %}>
+    </div>
+    <div class="hdc-field">
+        <label class="form-label" for="txnMaterialUnit{{ index }}">Unit <span class="hdc-req" aria-hidden="true">*</span></label>
+        <input type="text" name="material_units" id="txnMaterialUnit{{ index }}" list="txnMaterialUnits"
+               data-material-detail="unit" class="form-control" placeholder="bags, kg…" maxlength="30"
+               value="{{ item.get('unit', '') }}" {% if material_active %}required{% else %}disabled{% endif %}>
+    </div>
+    <div class="hdc-field">
+        <label class="form-label" for="txnMaterialPrice{{ index }}">Unit price (Rs) <span class="hdc-req" aria-hidden="true">*</span></label>
+        <input type="text" inputmode="decimal" name="material_unit_prices" id="txnMaterialPrice{{ index }}"
+               data-material-detail="unit_price" class="form-control" placeholder="e.g. 1,250" maxlength="30"
+               value="{{ item.get('unit_price', '') }}" {% if material_active %}required{% else %}disabled{% endif %}>
+    </div>
+    <div class="hdc-field hdc-txn-material-line">
+        <span class="form-label">Line total (Rs)</span>
+        <output data-material-line-total aria-live="polite">—</output>
+    </div>
+    <button type="button" class="btn btn-outline-secondary hdc-txn-material-remove"
+            data-remove-material-item aria-label="Remove material item" title="Remove item" hidden>
+        <i class="fas fa-xmark" aria-hidden="true"></i><span class="visually-hidden">Remove item</span>
+    </button>
+    <div class="hdc-field hdc-txn-material-spec">
+        <label class="form-label" for="txnMaterialSpec{{ index }}">Brand / size <span class="hdc-optional">optional</span></label>
+        <input type="text" name="material_specifications" id="txnMaterialSpec{{ index }}"
+               data-material-detail="specification" class="form-control" placeholder="e.g. Bestway OPC, 50 kg bag" maxlength="120"
+               value="{{ item.get('specification', '') }}" {% if not material_active %}disabled{% endif %}>
+    </div>
+    <div class="hdc-field-error hdc-txn-material-error" data-material-error hidden></div>
+</div>
+{% endmacro %}
+
+<form method="POST" id="hdcTxnForm" class="hdc-txn-form" data-hdc-txn-form
+      action="{{ form_action|default(url_for('hdc_new_transaction')) }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="create_entry">
+    <input type="hidden" name="_idempotency_key" value="{{ form_token }}">
+    {# Legacy/internal notes still round-trip if an older link submitted one. #}
+    <input type="hidden" name="note" id="txnNote" value="{{ v.get('note', '') }}">
+
+    {% if err %}
+    <div class="hdc-txn-alert" role="alert" id="txnServerError">
+        <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+        <div>
+            <strong>This transaction was not saved.</strong>
+            <div class="hdc-txn-alert-msg">{{ err }}</div>
+            <div class="small text-muted mt-1">Your entries are kept. Fix the highlighted detail and try again.</div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="hdc-txn-direction">
+        <label class="form-label" id="txnDirectionLabel" for="txnDirection">What happened?</label>
+        <select name="direction" id="txnDirection" class="form-select hdc-txn-native" required>
+            <option value="">Choose…</option>
+            <option value="in" {% if dir == 'in' %}selected{% endif %}>Received</option>
+            <option value="out" {% if dir == 'out' %}selected{% endif %}>Spent</option>
+            <option value="transfer" {% if dir == 'transfer' %}selected{% endif %}>Transfer</option>
+        </select>
+        <div class="hdc-dir-group" id="txnDirectionGroup" role="radiogroup"
+             aria-labelledby="txnDirectionLabel" hidden>
+            <button type="button" class="hdc-dir-btn" role="radio" aria-checked="false"
+                    data-direction="in" tabindex="0">
+                <span class="hdc-dir-icon hdc-dir-in"><i class="fas fa-arrow-down" aria-hidden="true"></i></span>
+                <span class="hdc-dir-text"><span class="hdc-dir-title">Received</span></span>
+            </button>
+            <button type="button" class="hdc-dir-btn" role="radio" aria-checked="false"
+                    data-direction="out" tabindex="-1">
+                <span class="hdc-dir-icon hdc-dir-out"><i class="fas fa-arrow-up" aria-hidden="true"></i></span>
+                <span class="hdc-dir-text"><span class="hdc-dir-title">Spent</span></span>
+            </button>
+            <button type="button" class="hdc-dir-btn" role="radio" aria-checked="false"
+                    data-direction="transfer" tabindex="-1">
+                <span class="hdc-dir-icon hdc-dir-transfer"><i class="fas fa-right-left" aria-hidden="true"></i></span>
+                <span class="hdc-dir-text"><span class="hdc-dir-title">Transfer</span></span>
+            </button>
+        </div>
+        <div class="hdc-field-error" data-error-for="direction" hidden></div>
+    </div>
+
+    <div class="hdc-txn-body" id="txnBody">
+        <div class="hdc-txn-grid hdc-txn-core">
+            <div class="hdc-field">
+                <label class="form-label" for="txnDate">Date <span class="hdc-req" aria-hidden="true">*</span></label>
+                <input type="date" name="date" id="txnDate" class="form-control"
+                       value="{{ txn_date_value }}" required>
+                <div class="hdc-field-error" data-error-for="date" hidden></div>
+            </div>
+
+            <div class="hdc-field">
+                <label class="form-label" for="txnAmount">Amount <span class="hdc-req" aria-hidden="true">*</span></label>
+                <div class="hdc-money-input">
+                    <span class="hdc-money-prefix" aria-hidden="true">Rs</span>
+                    <input type="text" inputmode="decimal" autocomplete="off" name="amount"
+                           id="txnAmount" class="form-control" placeholder="50,000"
+                           value="{{ v.get('amount', '') }}" required aria-describedby="txnAmountHint">
+                </div>
+                <div class="hdc-field-hint" id="txnAmountHint">Commas are okay.</div>
+                <div class="hdc-field-error" data-error-for="amount" hidden></div>
+            </div>
+
+            <div class="hdc-field" id="txnAccountField">
+                <label class="form-label" for="txnAccountInput" id="txnAccountLabel">
+                    Account <span class="hdc-req" aria-hidden="true">*</span>
+                </label>
+                <input type="text" id="txnAccountInput" class="form-control" data-combo-input
+                       placeholder="Search cash or bank account" autocomplete="off"
+                       role="combobox" aria-expanded="false" aria-autocomplete="list">
+                <select name="account_id" id="txnAccount" class="form-select" required>
+                    <option value="">Choose account…</option>
+                    {% for a in accounts %}
+                    <option value="{{ a.id }}" {% if sel.get('account_id') == a.id %}selected{% endif %}>{{ a.name }} ({{ 'Bank' if (a.type or '')|lower == 'bank' else 'Cash' }})</option>
+                    {% endfor %}
+                </select>
+                <div class="hdc-field-error" data-error-for="account_id" hidden></div>
+            </div>
+
+            <div class="hdc-field" id="txnToField" hidden>
+                <label class="form-label" for="txnToAccountInput">To account <span class="hdc-req" aria-hidden="true">*</span></label>
+                <input type="text" id="txnToAccountInput" class="form-control" data-combo-input
+                       placeholder="Search destination account" autocomplete="off"
+                       role="combobox" aria-expanded="false" aria-autocomplete="list">
+                <select name="destination_account_id" id="txnToAccount" class="form-select" disabled>
+                    <option value="">Choose account…</option>
+                    {% for a in accounts %}
+                    <option value="{{ a.id }}" {% if sel.get('destination_account_id') == a.id %}selected{% endif %}>{{ a.name }} ({{ 'Bank' if (a.type or '')|lower == 'bank' else 'Cash' }})</option>
+                    {% endfor %}
+                </select>
+                <div class="hdc-field-error" data-error-for="destination_account_id" hidden></div>
+            </div>
+        </div>
+
+        <div class="hdc-field hdc-txn-category" id="txnCategoryBlock">
+            <label class="form-label" for="txnCategory" id="txnCategoryLabel">Category <span class="hdc-req" aria-hidden="true">*</span></label>
+            <select name="category_id" id="txnCategory" class="form-select">
+                <option value="">Choose category…</option>
+                {% for c in categories %}
+                {% set rules = (category_rules or {}).get(c.id, {}) %}
+                <option value="{{ c.id }}"
+                        data-direction="{{ (c.direction or 'both')|lower }}"
+                        data-party-mode="{{ rules.get('party_mode', 'optional') }}"
+                        data-project-mode="{{ rules.get('project_mode', 'optional') }}"
+                        data-party-types="{{ (rules.get('party_types') or [])|join(',') }}"
+                        data-loan-effect="{{ rules.get('loan_effect', '') }}"
+                        data-project-effect="{{ rules.get('project_effect', '') }}"
+                        data-multiple-subcategories="{{ 'true' if rules.get('multiple_subcategories') else 'false' }}"
+                        {% if sel.get('category_id') == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <div class="hdc-field-error" data-error-for="category_id" hidden></div>
+        </div>
+
+        <div class="hdc-txn-grid hdc-txn-scope" id="txnWhoBlock">
+                <div class="hdc-field" id="txnProjectField" data-field="project">
+                    <label class="form-label" for="txnProjectInput">Project <span class="hdc-req" id="txnProjectReq" hidden aria-hidden="true">*</span></label>
+                    <input type="text" id="txnProjectInput" class="form-control" data-combo-input
+                           placeholder="Search project" autocomplete="off"
+                           role="combobox" aria-expanded="false" aria-autocomplete="list">
+                    <select name="project_id" id="txnProject" class="form-select">
+                        <option value="">Choose project…</option>
+                        {% for p in projects %}
+                        <option value="{{ p.id }}" data-client="{{ (project_clients or {}).get(p.id, '') }}"
+                                {% if sel.get('project_id') == p.id %}selected{% endif %}>{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="hdc-field-hint" id="txnProjectHint" hidden></div>
+                    <div class="hdc-field-error" data-error-for="project_id" hidden></div>
+                </div>
+
+                <div class="hdc-field" id="txnPartyField" data-field="party">
+                    <label class="form-label" for="txnPartyInput" id="txnPartyLabel">
+                        <span id="txnPartyLabelText">Person / business</span>
+                        <span class="hdc-req" id="txnPartyReq" hidden aria-hidden="true">*</span>
+                    </label>
+                    <input type="text" id="txnPartyInput" class="form-control" data-combo-input
+                           placeholder="Search a name" autocomplete="off"
+                           role="combobox" aria-expanded="false" aria-autocomplete="list">
+                    <select name="party_name" id="txnParty" class="form-select">
+                        <option value="">Choose person or business…</option>
+                        {% for p in parties %}
+                        <option value="{{ p.name }}" data-party-type="{{ p.party_type or 'other' }}"
+                                {% if v.get('party_name') == p.name %}selected{% endif %}>{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="hidden" name="party_type" id="txnPartyType" value="{{ v.get('party_type') or 'other' }}">
+                    <div class="hdc-field-hint" id="txnPartyHint" hidden></div>
+                    <div class="hdc-field-error" data-error-for="party_name" hidden></div>
+                </div>
+
+        </div>
+
+        <div class="hdc-txn-material-items" id="txnMaterialItemsField" {% if not material_active %}hidden{% endif %}>
+            <div class="hdc-txn-material-heading">
+                <div>
+                    <div class="form-label mb-1">Material items</div>
+                    <div class="hdc-field-hint mt-0">Enter each material, quantity, unit and unit price. The amount is calculated from these items.</div>
+                </div>
+                <button type="button" class="btn btn-outline-primary hdc-txn-add-material"
+                        id="txnAddMaterialItem">
+                    <i class="fas fa-plus me-1" aria-hidden="true"></i>Add item
+                </button>
+            </div>
+            <div class="hdc-txn-material-rows" id="txnMaterialItemsList">
+                {% for item in txn_material_rows %}
+                    {{ txn_material_item_row(loop.index0, item, categories) }}
+                {% endfor %}
+            </div>
+            <datalist id="txnMaterialUnits">
+                {% for unit in ('bags', 'kg', 'ton', 'cft', 'sft', 'm', 'litres', 'pieces', 'loads') %}
+                <option value="{{ unit }}"></option>
+                {% endfor %}
+            </datalist>
+            <div class="hdc-txn-material-total">Purchase total <strong id="txnMaterialTotal" role="status">—</strong></div>
+            <div class="hdc-field-error" data-error-for="subcategory_ids" hidden></div>
+            <div class="hdc-txn-help">Records a fully paid cash purchase, not stock received or an existing supplier bill settlement.
+                For stock, deliveries, credit purchases or bill payments, use <a href="{{ url_for('hdc_purchase_v2_purchases') }}">Purchases</a> instead. Do not record the same payment in both places.</div>
+        </div>
+
+        <details class="hdc-txn-more" id="txnMoreDetails"
+                 data-has-values="{{ 'true' if more_has_values else 'false' }}" open>
+            <summary><span><i class="fas fa-plus me-1" aria-hidden="true"></i>More details</span></summary>
+            <div class="hdc-txn-grid hdc-txn-extra-grid">
+                <div class="hdc-field" id="txnSubcategoryField" hidden>
+                    <label class="form-label" for="txnSubcategory">Item / type <span class="hdc-optional">optional</span></label>
+                    <select name="subcategory_id" id="txnSubcategory" class="form-select">
+                        <option value="">Choose item…</option>
+                        {% for c in categories %}
+                            {% for s in c.subcategories if s.is_active %}
+                            <option value="{{ s.id }}" data-category="{{ c.id }}"
+                                    {% if sel.get('subcategory_id') == s.id %}selected{% endif %}>{{ s.name }}</option>
+                            {% endfor %}
+                        {% endfor %}
+                    </select>
+                    <div class="hdc-field-error" data-error-for="subcategory_id" hidden></div>
+                </div>
+
+                <div class="hdc-field">
+                    <label class="form-label" for="txnReference">Invoice / reference <span class="hdc-optional">optional</span></label>
+                    <input type="text" name="reference" id="txnReference" class="form-control"
+                           maxlength="80" autocomplete="off" placeholder="Invoice, cheque or receipt number"
+                           value="{{ v.get('reference', '') }}">
+                    <div class="hdc-field-error" data-error-for="reference" hidden></div>
+                </div>
+                <div class="hdc-field">
+                    <label class="form-label" for="txnDescription">Details <span class="hdc-optional">optional</span></label>
+                    <input type="text" name="description" id="txnDescription" class="form-control"
+                           maxlength="200" autocomplete="off" placeholder="What was it for?"
+                           value="{{ v.get('description', '') }}">
+                    <div class="hdc-field-error" data-error-for="description" hidden></div>
+                </div>
+            </div>
+            <div class="hdc-txn-help" id="txnRulesHelp" hidden></div>
+        </details>
+    </div>
+
+    <div class="hdc-txn-actions">
+        <div class="hdc-txn-actions-note" id="txnActionHint" role="status" aria-live="polite" hidden></div>
+        <div class="hdc-txn-actions-buttons">
+            <button type="button" class="btn btn-outline-secondary" id="txnResetBtn" hidden>Clear form</button>
+            <button type="submit" class="btn btn-primary hdc-save-btn" id="txnSaveBtn">
+                <span class="hdc-save-idle"><i class="fas fa-floppy-disk me-1" aria-hidden="true"></i>Save transaction</span>
+                <span class="hdc-save-busy" hidden>
+                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving…
+                </span>
+            </button>
+        </div>
+    </div>
+</form>
+
+{% include "accounts/_new_transaction_modals.html" %}

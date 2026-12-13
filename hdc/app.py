@@ -12,7 +12,7 @@ from werkzeug.routing import BuildError
 from hdc.config import BASE_DIR, ensure_dirs, get_flask_config, settings_for_app
 from hdc.extensions import (db, login_manager, _csrf_protect,
                             _ensure_db_runtime_ready, _inject_alert_count,
-                            load_user)
+                            _nav_sections, load_user)
 from hdc.routes import register_all
 from hdc.services.audit import register_audit_events
 from hdc.core.bootstrap import _ensure_bootstrap_once
@@ -112,6 +112,29 @@ def _inject_csrf_into_forms(response):
     return response
 
 
+def _register_guarded_extras(app):
+    """Register the routes that must exist before the boot gate inspects them.
+
+    Extracted from ``create_app`` so that function stays within its size cap.
+
+    Two things happen here, in this order for a reason:
+
+    1. ``/healthz`` (PRD D5) is registered first, so the gate below can see it.
+       A health route that is not declared ``public`` has to fail the boot,
+       because a health check behind a login is a health check nobody can call.
+    2. The route-access assertion (PRD B2) runs after every route exists: it
+       fails start-up when a declared write route has no guard in its view, or
+       when the table names a route that no longer exists.  Skipped under
+       TESTING, because tests deliberately build partial applications.
+    """
+    from hdc.core.healthz import register as _register_healthz
+    _register_healthz(app)
+
+    if not app.config.get('TESTING'):
+        from hdc.core.route_access import assert_every_route_declared
+        assert_every_route_declared(app)
+
+
 def create_app(config_overrides=None):
     """Create and fully initialise one isolated HDC Flask application."""
     settings = settings_for_app(config_overrides)
@@ -141,6 +164,9 @@ def create_app(config_overrides=None):
     # Same hook order as the original module: runtime self-heal first,
     # then CSRF enforcement.
     app.context_processor(_inject_alert_count)
+    # Sidebar contents come from hdc/core/navigation.py (PRD workstream A2).
+    app.jinja_env.globals['hdc_nav_sections'] = _nav_sections
+
     app.before_request(_ensure_db_runtime_ready)
     app.before_request(_csrf_protect)
 
@@ -267,5 +293,8 @@ def create_app(config_overrides=None):
 
     register_audit_events()
     register_all(app)
+
+    _register_guarded_extras(app)
+
     _ensure_bootstrap_once(app)
     return app
