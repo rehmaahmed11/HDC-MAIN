@@ -36,6 +36,10 @@ jobs:
       - name: Ensure databases and archives stay out of Git
         run: python scripts/check_db_safety.py
 
+      - name: Health endpoint (PRD D5)
+        # A health check must fail closed: 503 on a broken database, never 200.
+        run: python -m unittest tests.test_healthz
+
       - name: Living inventory (PRD E4)
         # Regenerated from the live app, so it cannot drift from what shipped.
         run: |

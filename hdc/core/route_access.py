@@ -43,7 +43,8 @@ import os
 # route modules so this file reads as a map of the application.
 
 PUBLIC_ENDPOINTS = {
-    'hdc_login', 'hdc_logout', 'hdc_root',
+    'hdc_healthz', 'hdc_login', 'hdc_logout',
+    'hdc_root',
 }
 
 # Administration only, never delegable.

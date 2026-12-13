@@ -29,7 +29,9 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / 'hdc' / 'core' / 'route_access.py'
 sys.path.insert(0, str(ROOT))
 
-PUBLIC = {'hdc_login', 'hdc_logout', 'hdc_root'}
+# Endpoints reachable without a session.  /healthz belongs here (PRD D5): a
+# health check that needs a login cannot be called by the thing that needs it.
+PUBLIC = {'hdc_login', 'hdc_logout', 'hdc_root', 'hdc_healthz'}
 ADMIN_HINTS = ('hdc_users', 'hdc_user_password', 'hdc_settings',
                'hdc_admin_maintenance', 'hdc_event_recorder')
 

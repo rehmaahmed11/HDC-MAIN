@@ -75,10 +75,17 @@ class RouteAccessTableTest(unittest.TestCase):
             '\n'.join(f'  {e}' for e in offenders))
 
     def test_public_endpoints_are_minimal(self):
-        """Only the login round trip and the root redirect are public."""
+        """The unauthenticated surface is exactly these four, deliberately.
+
+        Adding a name here is a security decision, so this test is written as an
+        exact set rather than a subset check: a new public endpoint fails CI
+        until someone confirms it.  ``hdc_healthz`` was added in PRD workstream
+        D5 — a health check that requires a session cannot be called by the
+        deployment that needs it, and it returns a status word and nothing else.
+        """
         self.assertEqual(
             set(ra.PUBLIC_ENDPOINTS),
-            {'hdc_login', 'hdc_logout', 'hdc_root'},
+            {'hdc_login', 'hdc_logout', 'hdc_root', 'hdc_healthz'},
             'public surface changed — confirm it is intentional',
         )
 
