@@ -14,6 +14,10 @@
     <title>{% block title %}HDC ERP{% endblock %} - Hadi Design & Construction</title>
     <link href="/hdc_static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/hdc_static/vendor/fontawesome/css/all.min.css">
+    {# Design tokens (PRD C4).  Must load BEFORE hdc.css so the colour
+       variables hdc.css declares are available to anything reading them,
+       and additive: it defines variables only, never redefines a class. #}
+    <link rel="stylesheet" href="/hdc_static/css/tokens.css?v={{ hdc_asset_stamp }}">
     <link rel="stylesheet" href="/hdc_static/css/hdc.css?v={{ hdc_asset_stamp }}">
     {% if request.path.startswith('/hdc/accounts') %}
     <!-- Accounts & Shared Expenses styles — scoped to /hdc/accounts/** -->

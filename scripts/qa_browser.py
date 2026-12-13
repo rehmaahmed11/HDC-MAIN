@@ -24,7 +24,7 @@ PAGES=['/hdc/','/hdc/projects','/hdc/workers','/hdc/timekeeping','/hdc/payroll/g
        '/hdc/accounts/money-center','/hdc/accounts/cashflow','/hdc/accounts/cashflow/register',
        '/hdc/accounts/cashflow/reconciliation','/hdc/accounts/reconciliation',
        '/hdc/office-management','/hdc/tool-rental','/hdc/project-estimation',
-       '/hdc/reports','/hdc/settings','/hdc/users']
+       '/hdc/accounts/loans', '/hdc/reports','/hdc/settings','/hdc/users']
 
 _ACTIVE_RESULT = None
 _ACTIVE_OUTPUT = None
@@ -239,7 +239,15 @@ def main():
     assert not [r for r in result['pages'] if r.get('status') != 200], 'a checked page did not return 200'
     assert len(result['flows']) >= 8, (
         f"only {len(result['flows'])} flows were verified: {result['flows']}")
-    assert not any(result[k] for k in ('page_errors','console_errors','failed_requests','bad_responses','third_party_requests')),result
+    # Assert per key rather than dumping the whole evidence dict: GitHub
+    # truncates an assertion message at 3000 characters, and the dict is far
+    # larger than that, so the old form hid which list actually had entries.
+    for key in ('page_errors','console_errors','failed_requests','bad_responses',
+                'third_party_requests'):
+        offenders = result[key]
+        assert not offenders, (
+            f'{len(offenders)} entr{"y" if len(offenders) == 1 else "ies"} in '
+            f'{key}: {json.dumps(offenders[:10], indent=1)[:2000]}')
     assert not any(row['horizontal_overflow'] for row in result['pages'])
     print(f"Browser PASS: {len(result['pages'])} desktop/mobile renders, {len(result['flows'])} verified flows")
 

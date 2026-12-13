@@ -2,6 +2,8 @@
 {% block title %}Loans — Accounts{% endblock %}
 {% block page_heading %}Loans{% endblock %}
 
+{% import "shared/_ui.html" as ui %}
+
 {% block content %}
 {#
   Loans — the loan book.
@@ -145,19 +147,16 @@
                             {% if loan.overdue %}<span class="badge bg-warning text-dark ms-1">overdue</span>{% endif %}
                         {% else %}—{% endif %}
                     </td>
-                    <td>
-                        {% if loan.status == 'closed' %}<span class="badge bg-secondary">Closed</span>
-                        {% elif loan.status == 'void' %}<span class="badge bg-dark">Void</span>
-                        {% else %}<span class="badge bg-primary">Open</span>{% endif %}
-                    </td>
+                    <td>{{ ui.status_badge(loan.status, loan.status|capitalize) }}</td>
                 </tr>
             {% else %}
-                <tr>
-                    <td colspan="9" class="text-center text-muted py-4">
-                        No loans in this view.
-                        <a href="{{ url_for('hdc_loan_new') }}">Open one</a> to get started.
-                    </td>
-                </tr>
+                {{ ui.empty_state(
+                    'No loans in this view',
+                    'Open one to start tracking what we borrowed or lent.',
+                    action_url=url_for('hdc_loan_new'),
+                    action_label='Open Loan',
+                    icon='fa-handshake-angle',
+                    colspan=9) }}
             {% endfor %}
             </tbody>
         </table>
