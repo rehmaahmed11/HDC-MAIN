@@ -224,7 +224,11 @@ ACCESS_MATRIX_PUBLIC_PREFIXES = ('/hdc/login', '/hdc/logout', '/hdc_static', '/s
 
 # Exact public paths.  ``/`` cannot live in the prefix tuple above: as a prefix
 # it would match every path and make the whole matrix useless.
-ACCESS_MATRIX_PUBLIC_EXACT = ('/',)
+# Routes reachable with no session at all.  '/healthz' is here for the same
+# reason it is in route_access.PUBLIC_ENDPOINTS: a health check the deployment
+# cannot call is not a health check (PRD D5).  It answers with a status word
+# and a version only, so exposing it reveals nothing about the data.
+ACCESS_MATRIX_PUBLIC_EXACT = ('/', '/healthz')
 
 
 # Matching is longest-prefix-wins, so a specific rule such as
