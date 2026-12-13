@@ -1,0 +1,224 @@
+{% extends "shared/base.html" %}
+{% block title %}Materials Catalog{% endblock %}
+{% block page_heading %}Materials Catalog{% endblock %}
+
+{% block content %}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('purchase', 'materials') }}
+<div class="d-flex flex-wrap gap-2 align-items-center mt-1 mb-3">
+    <a href="{{ url_for('hdc_purchase_v2_page') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Back
+    </a>
+    <span class="badge bg-secondary">{{ materials|length }} materials</span>
+    <span class="badge bg-info text-dark">All Projects (Global Totals)</span>
+    <span class="badge bg-dark">Purchased: {{ "{:,.2f}".format((totals.purchased_qty if totals else 0) or 0) }}</span>
+    <span class="badge bg-warning text-dark">In Store: {{ "{:,.2f}".format((totals.in_store_qty if totals else 0) or 0) }}</span>
+    <span class="badge bg-primary">Sent: {{ "{:,.2f}".format((totals.delivered_qty if totals else 0) or 0) }}</span>
+    <span class="badge bg-danger">Used: {{ "{:,.2f}".format((totals.used_qty if totals else 0) or 0) }}</span>
+    <span class="badge bg-success">Balance at Site: {{ "{:,.2f}".format((totals.available_qty if totals else 0) or 0) }}</span>
+    <a href="{{ url_for('hdc_purchase_v2_categories') }}" class="btn btn-sm btn-outline-dark ms-auto">
+        <i class="fas fa-tags me-1"></i>Manage Categories
+    </a>
+    <form method="GET" class="d-flex gap-2 align-items-center">
+        <select name="category_id" class="form-select form-select-sm" style="min-width:190px"
+                onchange="this.form.submit()" title="Show one item type, or all">
+            <option value="">All Categories</option>
+            {% for c in category_options %}
+            <option value="{{ c.id }}" {% if selected_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+            <option value="{{ uncategorized_id }}" {% if selected_category_id == uncategorized_id %}selected{% endif %}>Uncategorized</option>
+        </select>
+        <noscript><button class="btn btn-sm btn-mint" type="submit">Filter</button></noscript>
+    </form>
+</div>
+{% if selected_category_id != '' %}
+<div class="alert alert-info py-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><i class="fas fa-filter me-1"></i>Showing <strong>{{ category_filter_label }}</strong> only —
+        {{ materials|length }} item(s).</span>
+    <a href="{{ url_for('hdc_purchase_v2_materials') }}" class="btn btn-sm btn-outline-secondary">Show all categories</a>
+</div>
+{% endif %}
+
+<!-- Add Material -->
+<div class="card hdc-card mb-4">
+    <div class="card-header hdc-card-header"><i class="fas fa-plus me-2"></i>Add New Material</div>
+    <div class="card-body">
+        <form method="POST" class="row g-2 align-items-end" data-hdc-dialog>
+            <div class="col-md-5">
+                <label class="form-label fw-semibold">Material Name <span class="text-danger">*</span></label>
+                <input class="form-control" name="name" placeholder="e.g. Cement OPC, Steel Bar 12mm" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Unit <span class="text-danger">*</span></label>
+                <select name="unit" class="form-select" required>
+                    {% for u in material_units %}
+                    <option value="{{ u }}">{{ u }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Item Category</label>
+                <select name="category_id" class="form-select">
+                    <option value="">— Uncategorized —</option>
+                    {% for c in category_options %}
+                    <option value="{{ c.id }}" {% if selected_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">…or new one</label>
+                <input class="form-control" name="category_new" placeholder="e.g. Electric Materials">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-mint w-100" type="submit"><i class="fas fa-save me-1"></i>Add</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Materials Table -->
+<div class="card hdc-card">
+    <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+        <span><i class="fas fa-boxes-stacked me-2"></i>Inventory Stock</span>
+        <small class="text-muted">Global: In Store = Purchased &minus; Sent, Balance at Site = Sent &minus; Used</small>
+    </div>
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Material</th>
+                    <th>Item Category</th>
+                    <th>Unit</th>
+                    <th>Status</th>
+                    <th class="text-end">Purchased</th>
+                    <th class="text-end">In Store (Not Sent)</th>
+                    <th class="text-end">Delivered</th>
+                    <th class="text-end">Used</th>
+                    <th class="text-end">Balance at Site</th>
+                    <th style="width:100px">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in materials %}
+                {% set m = item.row %}
+                <tr {{ item|hdc_row_attrs }}>
+                    <td class="fw-semibold">
+                        {{ m.name }}
+                        <div class="small text-muted">
+                            <a href="{{ url_for('hdc_purchase_v2_item_detail', material_id=m.id) }}"
+                               class="text-decoration-none">
+                                <i class="fas fa-book-open me-1"></i>item ledger
+                            </a>
+                        </div>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('hdc_purchase_v2_materials', category_id=item.category_id) }}"
+                           class="badge text-decoration-none {% if item.category_id == uncategorized_id %}bg-warning text-dark{% else %}bg-dark{% endif %}"
+                           title="Show this category only">{{ item.category_name }}</a>
+                    </td>
+                    <td><span class="badge bg-secondary">{{ m.unit }}</span></td>
+                    <td>
+                        <span class="badge {% if (m.status or 'active') == 'active' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                            {{ (m.status or 'active')|title }}
+                        </span>
+                    </td>
+                    <td class="text-end">{{ "{:,.2f}".format(item.purchased_qty or 0) }}</td>
+                    <td class="text-end fw-semibold text-warning">{{ "{:,.2f}".format(item.in_store_qty or 0) }}</td>
+                    <td class="text-end">{{ "{:,.2f}".format(item.delivered_qty or 0) }}</td>
+                    <td class="text-end">{{ "{:,.2f}".format(item.used_qty or 0) }}</td>
+                    <td class="text-end fw-bold {% if (item.available_qty or 0) <= 0 %}text-danger{% else %}text-success{% endif %}">
+                        {{ "{:,.2f}".format(item.available_qty or 0) }}
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" title="Edit"
+                            onclick="openMatEditModal({{ m.id }}, '{{ m.name|replace("'","\\'") }}', '{{ m.unit }}', '{{ m.status or 'active' }}', '{{ m.category_id or '' }}')" aria-label="Edit">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <form method="POST" action="{{ url_for('hdc_purchase_v2_material_delete', material_id=m.id) }}"
+                              class="d-inline" data-hdc-confirm="Delete {{ m.name }}? If it has transactions it will be set inactive.">
+                            <button class="btn btn-sm btn-outline-danger" type="submit" title="Delete" aria-label="Delete"><i class="fas fa-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr {{ item|hdc_row_attrs }}><td colspan="10" class="text-center text-muted py-4">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block opacity-30"></i>No materials yet.
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Edit Material Modal -->
+<div class="modal fade" id="matEditModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header hdc-card-header">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Material</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" id="matEditForm" data-hdc-dialog>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Material Name</label>
+                        <input type="text" name="name" id="matEditName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Unit</label>
+                        <div class="form-text mb-1" id="materialUnitHelp">After transactions exist, the unit is locked to protect historical quantities. Create a separate material for a different unit.</div>
+                        <select name="unit" id="matEditUnit" class="form-select" aria-describedby="materialUnitHelp">
+                            {% for u in material_units %}
+                            <option value="{{ u }}">{{ u }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Item Category</label>
+                        <select name="category_id" id="matEditCategory" class="form-select">
+                            <option value="">— Uncategorized —</option>
+                            {% for c in category_options_all %}
+                            <option value="{{ c.id }}" {% if c.status != 'active' %}data-retired="1"{% endif %}>{{ c.name }}{% if c.status != 'active' %} (retired){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" name="category_new" class="form-control mt-2"
+                               placeholder="…or type a new category name">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Status</label>
+                        <select name="status" id="matEditStatus" class="form-select">
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-mint"><i class="fas fa-save me-1"></i>Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openMatEditModal(id, name, unit, status, categoryId) {
+    var form = document.getElementById('matEditForm');
+    form.action = '/hdc/purchase-v2/materials/' + id + '/edit';
+    document.getElementById('matEditName').value = name;
+    setSelectVal('matEditUnit', unit);
+    setSelectVal('matEditStatus', status);
+    setSelectVal('matEditCategory', categoryId || '');
+    new bootstrap.Modal(document.getElementById('matEditModal')).show();
+}
+function setSelectVal(id, val) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    for (var i = 0; i < el.options.length; i++) {
+        if (el.options[i].value == val) { el.selectedIndex = i; break; }
+    }
+}
+</script>
+{% endblock %}

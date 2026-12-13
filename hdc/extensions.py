@@ -56,6 +56,18 @@ def _inject_alert_count():
     return dict(alert_count=count, fmt_pkt=_fmt_pkt, csrf_token=_csrf_token())
 
 
+def _nav_sections():
+    """The sidebar, resolved from :mod:`hdc.core.navigation` (see A2 in the PRD).
+
+    Exposed as a template global so ``base.html`` renders data instead of
+    declaring an 82-line literal.  Resolution is per request because
+    ``url_for`` needs an application context.  A missing endpoint raises here,
+    which surfaces the breakage in a test instead of in a broken sidebar.
+    """
+    from hdc.core.navigation import build_sections
+    return build_sections()
+
+
 def _ensure_db_runtime_ready():
     from hdc.core.bootstrap import _ensure_bootstrap_once
     # Inspect the active SQLAlchemy engine rather than a module-global path.

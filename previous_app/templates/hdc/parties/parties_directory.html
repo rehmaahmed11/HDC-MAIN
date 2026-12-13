@@ -1,0 +1,615 @@
+{% extends "shared/base.html" %}
+{% block title %}Parties{% endblock %}
+{% block page_heading %}Parties — Directory &amp; Ledger{% endblock %}
+
+{% block content %}
+{% from "shared/_combo_field.html" import combo_select %}
+{% from "parties/_party_form_fields.html" import party_fields %}
+
+{# KPI cards are also the category filter. Both come from the
+   hdc_party_category table: a category created in the card below is a card
+   and a filter here on the next render — nothing is hard-coded in the page. #}
+<div class="row g-3 mt-1 mb-3">
+    <div class="col-6 col-md-4 col-lg-3 col-xxl-2">
+        <a href="{{ url_for('hdc_parties', q=search, status=status) }}" class="text-decoration-none">
+            <div class="kpi-card kpi-teal h-100{% if not category %} kpi-filter-active{% endif %}">
+                <div class="kpi-icon"><i class="fas fa-address-book"></i></div>
+                <div class="kpi-value">{{ counts.active_total }}</div>
+                <div class="kpi-label">All Parties</div>
+                <div class="kpi-sub">{{ counts.all }} on file{% if counts.hidden %} · {{ counts.hidden }} hidden{% endif %}</div>
+            </div>
+        </a>
+    </div>
+    {% for cat in categories if cat.visible %}
+    <div class="col-6 col-md-4 col-lg-3 col-xxl-2">
+        <a href="{{ url_for('hdc_parties', category=cat.key, q=search, status=status) }}"
+           class="text-decoration-none" title="{{ cat.description }}">
+            <div class="kpi-card {{ cat.colour }} h-100{% if category == cat.key %} kpi-filter-active{% endif %}">
+                <div class="kpi-icon"><i class="fas {{ cat.icon }}"></i></div>
+                <div class="kpi-value">{{ cat.count }}</div>
+                <div class="kpi-label">{{ cat.name }}</div>
+                <div class="kpi-sub">{% if cat.is_active %}Filter the ledger{% else %}Retired category{% endif %}</div>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+    {% if counts.uncategorised %}
+    <div class="col-6 col-md-4 col-lg-3 col-xxl-2">
+        <a href="{{ url_for('hdc_parties', category='uncategorised', q=search, status=status) }}" class="text-decoration-none">
+            <div class="kpi-card kpi-slate h-100{% if category == 'uncategorised' %} kpi-filter-active{% endif %}">
+                <div class="kpi-icon"><i class="fas fa-circle-question"></i></div>
+                <div class="kpi-value">{{ counts.uncategorised }}</div>
+                <div class="kpi-label">Uncategorised</div>
+                <div class="kpi-sub">No category available</div>
+            </div>
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header">
+                <i class="fas fa-user-plus me-2" aria-hidden="true"></i>Add Party
+            </div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('hdc_parties') }}" data-hdc-dialog>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="add_party">
+                    {# The same macro the Edit window renders — one form, both uses. #}
+                    {{ party_fields(id_prefix='party', type_choices=type_choices,
+                                    name_options=name_options, categories=categories) }}
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="fas fa-plus me-1" aria-hidden="true"></i>Add Party
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card hdc-card mt-3" id="party-categories">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-tags me-2" aria-hidden="true"></i>Party Categories</span>
+                <span class="badge bg-secondary">{{ categories|length }}</span>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">
+                    Categories are yours: name one anything, then file parties into it
+                    here, on the party form, or in bulk from the table.
+                </p>
+                <form method="post" action="{{ url_for('hdc_parties') }}" data-hdc-dialog>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="add_category">
+                    <div class="mb-2">
+                        <label class="form-label" for="newCategoryName">New category</label>
+                        <input type="text" class="form-control form-control-sm" id="newCategoryName"
+                               name="name" required maxlength="120" autocomplete="off"
+                               placeholder="e.g. Cement Dealers, Steel Suppliers, Family…">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label" for="newCategoryIcon">Icon</label>
+                            <select class="form-select form-select-sm" id="newCategoryIcon" name="icon">
+                                {% for value, label in category_icons %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="newCategoryColour">Colour</label>
+                            <select class="form-select form-select-sm" id="newCategoryColour" name="colour">
+                                {% for value, label in category_colours %}
+                                <option value="{{ value }}" {% if value == 'kpi-teal' %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="newCategoryDescription">Description <span class="hdc-optional">optional</span></label>
+                        <input type="text" class="form-control form-control-sm" id="newCategoryDescription"
+                               name="description" maxlength="300" autocomplete="off"
+                               placeholder="What belongs in this folder?">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+                        <i class="fas fa-plus me-1" aria-hidden="true"></i>Create Category
+                    </button>
+                </form>
+
+                <hr>
+                <div class="d-flex flex-column gap-2" id="categoryList">
+                    {% for cat in categories %}
+                    <div class="d-flex align-items-start gap-2 {% if not cat.is_active %}opacity-75{% endif %}">
+                        <span class="badge {{ cat.colour }} text-white mt-1" style="min-width:1.6rem">
+                            <i class="fas {{ cat.icon }}" aria-hidden="true"></i>
+                        </span>
+                        <div class="flex-grow-1 min-w-0">
+                            <a href="{{ url_for('hdc_parties', category=cat.key) }}"
+                               class="fw-semibold text-decoration-none">{{ cat.name }}</a>
+                            <span class="badge bg-light text-dark border">{{ cat.count }}</span>
+                            {% if not cat.is_active %}<span class="badge bg-secondary">Retired</span>{% endif %}
+                            <div class="small text-muted">{{ cat.description }}</div>
+                        </div>
+                        <div class="hdc-row-actions" role="group" aria-label="Category {{ cat.name }}">
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-edit-category"
+                                    data-category-id="{{ cat.id }}"
+                                    data-category-name="{{ cat.name }}"
+                                    data-category-description="{{ cat.description }}"
+                                    data-category-icon="{{ cat.icon }}"
+                                    data-category-colour="{{ cat.colour }}"
+                                    title="Rename / recolour this category"
+                                    aria-label="Edit category {{ cat.name }}">
+                                <i class="fas fa-pen" aria-hidden="true"></i>
+                            </button>
+                            <form method="post" action="{{ url_for('hdc_parties') }}" data-hdc-dialog class="d-inline">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="action" value="toggle_category">
+                                <input type="hidden" name="category_id" value="{{ cat.id }}">
+                                <button type="submit"
+                                        class="btn btn-sm {% if cat.is_active %}btn-outline-secondary{% else %}btn-outline-success{% endif %}"
+                                        title="{{ 'Retire — stop offering it for new filing' if cat.is_active else 'Activate — offer it in party forms again' }}"
+                                        aria-label="{{ 'Retire' if cat.is_active else 'Activate' }} category {{ cat.name }}">
+                                    <i class="fas {{ 'fa-eye-slash' if cat.is_active else 'fa-eye' }}" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                            {% if cat.in_use %}
+                            <button type="button" class="btn btn-sm btn-outline-danger" disabled
+                                    title="Move the {{ cat.count }} party(ies) filed here first, or retire the category" aria-label="Move the {{ cat.count }} party(ies) filed here first, or retire the category">
+                                <i class="fas fa-trash" aria-hidden="true"></i>
+                            </button>
+                            {% else %}
+                            <form method="post" action="{{ url_for('hdc_parties') }}" data-hdc-dialog class="d-inline">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="action" value="delete_category">
+                                <input type="hidden" name="category_id" value="{{ cat.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        title="Delete this empty category"
+                                        aria-label="Delete category {{ cat.name }}">
+                                    <i class="fas fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if not categories %}
+                    <div class="small text-muted">No categories yet — create the first one above.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card hdc-card mt-3">
+            <div class="card-header hdc-card-header">
+                <i class="fas fa-rotate me-2" aria-hidden="true"></i>Sync helpers
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">
+                    <strong>Workers:</strong> {{ counts.get('worker', 0) }} worker parties / {{ counts.worker_total }} on the books.
+                </p>
+                <form method="post" action="{{ url_for('hdc_parties') }}" class="mb-2" data-hdc-dialog>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="sync_workers">
+                    <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+                        <i class="fas fa-hard-hat me-1" aria-hidden="true"></i>Sync Workers
+                    </button>
+                </form>
+                <p class="small text-muted mb-2">
+                    <strong>Project Clients:</strong> {{ counts.get('client', 0) }} client parties / {{ counts.client_total or 0 }} distinct clients from Projects.
+                    {% if counts.client_auto_added %}Auto-added {{ counts.client_auto_added }} just now.{% endif %}
+                </p>
+                <form method="post" action="{{ url_for('hdc_parties') }}" data-hdc-dialog>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="sync_clients">
+                    <button type="submit" class="btn btn-sm btn-outline-success w-100">
+                        <i class="fas fa-building me-1" aria-hidden="true"></i>Sync Project Clients
+                    </button>
+                </form>
+                <div class="alert alert-info py-2 small mt-3 mb-0">
+                    <i class="fas fa-link me-1"></i><strong>Projects ↔ Parties:</strong> When you create a Project with a Client name, a Party of type <em>Client / Owner</em> is auto-created. That Party then shows all projects owned by that person and their combined receivable. Its <em>Category</em> can be changed at any time.
+                    <div class="mt-1">
+                        <i class="fas fa-folder-plus me-1"></i><strong>Other direction:</strong> the green
+                        <i class="fas fa-folder-plus" aria-hidden="true"></i> button on a party row (and <em>New Project</em> on its ledger) opens the same Add Project form with the client, phone and party link already filled.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card hdc-card mb-3">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span><i class="fas fa-filter me-2" aria-hidden="true"></i>Find a party</span>
+                <span class="small text-muted">Category · searchable name · search</span>
+            </div>
+            <div class="card-body">
+                <form method="get" action="{{ url_for('hdc_parties') }}" class="row g-2">
+                    <div class="col-md-3">
+                        <label class="form-label" for="partyCategoryFilter">Category</label>
+                        <select class="form-select" id="partyCategoryFilter" name="category">
+                            <option value="">All parties</option>
+                            {% for cat in categories if cat.visible %}
+                            <option value="{{ cat.key }}" {% if category == cat.key %}selected{% endif %}>{{ cat.name }}{% if not cat.is_active %} (retired){% endif %}</option>
+                            {% endfor %}
+                            {% if counts.uncategorised %}
+                            <option value="uncategorised" {% if category == 'uncategorised' %}selected{% endif %}>Uncategorised</option>
+                            {% endif %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        {{ combo_select('party_id', 'partyNameFilter', party_options,
+                           label='Name', placeholder='Search a party…',
+                           selected=selected_party_id, max_items=80,
+                           empty_text='No parties in this category.',
+                           hint='Searchable list — pick a name to isolate their row.') }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="partySearch">Search</label>
+                        <input type="text" id="partySearch" name="q" value="{{ search }}" class="form-control"
+                               placeholder="Name, phone, note…" autocomplete="off"
+                               aria-label="Search parties">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="partyStatus">Status</label>
+                        <select class="form-select" id="partyStatus" name="status">
+                            <option value="">All</option>
+                            <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+                            <option value="hidden" {% if status == 'hidden' %}selected{% endif %}>Hidden</option>
+                        </select>
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-search me-1" aria-hidden="true"></i>Apply
+                        </button>
+                        {% if search or category or selected_party_id or status %}
+                        <a href="{{ url_for('hdc_parties') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card hdc-card" id="parties-ledger">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>
+                    <i class="fas fa-book me-2" aria-hidden="true"></i>{{ category_label }}
+                    <span class="badge bg-secondary ms-1">{{ rows|length }} shown</span>
+                </span>
+                <span class="small text-muted">Open a row for the dated transaction list + linked projects</span>
+            </div>
+            {# The selected rows post through this form; the checkboxes inside the
+               table reference it with the HTML ``form`` attribute, so no form is
+               nested inside another. #}
+            <form id="bulkAssignForm" method="post" action="{{ url_for('hdc_parties') }}"
+                  class="d-flex align-items-center gap-2 flex-wrap px-3 py-2 border-bottom bg-light-subtle">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="assign_category">
+                <label class="small text-muted mb-0" for="bulkCategory">
+                    <i class="fas fa-tags me-1" aria-hidden="true"></i>File selected parties under
+                </label>
+                <select class="form-select form-select-sm w-auto" id="bulkCategory" name="category_id">
+                    <option value="">Automatic (by type)</option>
+                    {% for cat in categories if cat.is_active %}
+                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">
+                    Assign
+                </button>
+                <span class="small text-muted"><span id="bulkSelectedCount">0</span> selected</span>
+            </form>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0 align-middle party-directory-table">
+                    <thead>
+                        <tr>
+                            <th class="text-center" style="width:2rem">
+                                <input type="checkbox" id="selectAllParties"
+                                       aria-label="Select every party in this view"
+                                       title="Select every party in this view">
+                            </th>
+                            <th>Party</th>
+                            <th>Category</th>
+                            <th class="text-center">Entries</th>
+                            <th class="text-end">Money In</th>
+                            <th class="text-end">Money Out</th>
+                            <th class="text-end">Balance</th>
+                            <th class="text-center">Projects</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if not rows %}
+                        <tr>
+                            <td colspan="10" class="text-muted text-center py-4">
+                                {% if search or selected_party_id %}
+                                No parties match these filters.
+                                {% elif category == 'loan' %}
+                                No loan parties yet — add your lenders and borrowers.
+                                {% elif category == 'rental' %}
+                                No external customers yet — add one, or create an external HDC Tools rental.
+                                {% elif category == 'client' %}
+                                No clients / owners yet — add a project owner, or pick Client / Owner when adding a party.
+                                Create a Project and its client auto-appears here.
+                                {% elif category == 'supplier' %}
+                                No suppliers yet — add a material, tool or service vendor as Supplier / Vendor.
+                                {% elif category == 'uncategorised' %}
+                                Every party is filed under a category.
+                                {% else %}
+                                No parties in this view yet.
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% for row in rows %}
+                        <tr {{ row|hdc_row_attrs }} {% if not row.party.is_active %}class="table-secondary text-muted" style="opacity:.65"{% endif %}>
+                            <td class="text-center">
+                                <input type="checkbox" class="js-party-check"
+                                       form="bulkAssignForm" name="party_ids"
+                                       value="{{ row.party.id }}"
+                                       aria-label="Select {{ row.party.name }} for bulk category assignment">
+                            </td>
+                            <td>
+                                <a href="{{ url_for('hdc_party_ledger', party_id=row.party.id) }}" class="fw-semibold text-decoration-none">{{ row.party.name }}</a>
+                                <div><span class="badge bg-light text-dark border">{{ row.type_label }}</span></div>
+                                {% if row.party.phone %}<div class="small text-muted">{{ row.party.phone }}</div>{% endif %}
+                                {% if row.party.note %}<div class="small text-muted">{{ row.party.note }}</div>{% endif %}
+                                {% if row.worker %}
+                                <div class="mt-1">
+                                    <span class="badge bg-warning text-dark" title="Synced from the Workers module">
+                                        <i class="fas fa-hard-hat me-1" aria-hidden="true"></i>{{ row.worker.worker.worker_code }}
+                                    </span>
+                                    <a class="small ms-1" href="{{ url_for('hdc_worker_statement', wid=row.worker.worker.id) }}">Statement</a>
+                                    <a class="small ms-1" href="{{ url_for('hdc_worker_ledger', wid=row.worker.worker.id) }}">Ledger</a>
+                                </div>
+                                {% endif %}
+                                {% if row.projects_count %}
+                                <div class="mt-1 small">
+                                    <span class="badge bg-indigo text-white" style="background:#4f46e5"><i class="fas fa-project-diagram me-1"></i>{{ row.projects_count }} project(s)</span>
+                                    {% if row.projects_contract %}<span class="text-muted ms-1">{{ "{:,.0f}".format(row.projects_contract) }} contract</span>{% endif %}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td>{{ row.category_label }}</td>
+                            <td class="text-center">{{ row.entries }}</td>
+                            <td class="text-end {% if row.money_in %}text-success{% endif %}">
+                                {% if row.money_in %}{{ '{:,.0f}'.format(row.money_in) }}{% else %}–{% endif %}
+                            </td>
+                            <td class="text-end {% if row.money_out %}text-danger{% endif %}">
+                                {% if row.money_out %}{{ '{:,.0f}'.format(row.money_out) }}{% else %}–{% endif %}
+                            </td>
+                            <td class="text-end fw-semibold {% if row.balance > 0 %}text-success{% elif row.balance < 0 %}text-danger{% endif %}">
+                                {{ '{:,.0f}'.format(row.balance) }}
+                            </td>
+                            <td class="text-center">
+                                {% if row.projects_count %}
+                                <span class="badge bg-primary">{{ row.projects_count }}</span>
+                                <div class="small text-muted">{{ "{:,.0f}".format(row.projects_receivable) }} receivable</div>
+                                {% else %}–{% endif %}
+                            </td>
+                            <td class="text-center">
+                                {% if row.party.is_active %}
+                                <span class="badge bg-success">Active</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Hidden</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {# One flex cluster: every control shares a line box and a
+                                   gap, so the row cannot read as three differently-spaced
+                                   buttons. `hdc-row-actions` lives in hdc.css. #}
+                                <div class="hdc-row-actions" role="group"
+                                     aria-label="Actions for {{ row.party.name }}">
+                                    <a href="{{ url_for('hdc_party_ledger', party_id=row.party.id) }}"
+                                       class="btn btn-sm btn-outline-primary"
+                                       title="Ledger — dated transactions"
+                                       aria-label="Open ledger for {{ row.party.name }}">
+                                        <i class="fas fa-book-open" aria-hidden="true"></i>
+                                    </a>
+                                    {% if row.party.is_active and hdc_page_allowed('project_create', 'write') and hdc_record_allowed('hdc_project', none, 'create') %}
+                                    {# Party → Project: the same Add Project form as the
+                                       Projects page, opened with this client + phone
+                                       filled and the exact party row pre-linked. #}
+                                    <a href="{{ url_for('hdc_add_project', party_id=row.party.id) }}"
+                                       class="btn btn-sm btn-outline-success"
+                                       title="New project for {{ row.party.name }} — opens the Add Project form pre-linked"
+                                       aria-label="Create a project for {{ row.party.name }}">
+                                        <i class="fas fa-folder-plus" aria-hidden="true"></i>
+                                    </a>
+                                    {% endif %}
+                                    <button type="button" class="btn btn-sm btn-outline-secondary js-edit-party"
+                                            data-party-id="{{ row.party.id }}"
+                                            data-party-name="{{ row.party.name }}"
+                                            data-party-type="{{ row.party.party_type or 'other' }}"
+                                            data-party-category="{{ '' if row.category_is_auto else (row.category_id or '') }}"
+                                            data-party-phone="{{ row.party.phone or '' }}"
+                                            data-party-note="{{ row.party.note or '' }}"
+                                            title="Edit every detail of this party"
+                                            aria-label="Edit {{ row.party.name }}">
+                                        <i class="fas fa-pen" aria-hidden="true"></i>
+                                    </button>
+                                    <form method="post" action="{{ url_for('hdc_parties') }}" data-hdc-dialog>
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                        <input type="hidden" name="action" value="toggle_party">
+                                        <input type="hidden" name="party_id" value="{{ row.party.id }}">
+                                        <button type="submit"
+                                                class="btn btn-sm {% if row.party.is_active %}btn-outline-secondary{% else %}btn-outline-success{% endif %}"
+                                                title="{{ 'Hide — keep history, remove from new-entry pickers' if row.party.is_active else 'Reactivate — offer in pickers again' }}"
+                                                aria-label="{{ 'Hide ' ~ row.party.name if row.party.is_active else 'Reactivate ' ~ row.party.name }}">
+                                            {% if row.party.is_active %}
+                                            <i class="fas fa-eye-slash" aria-hidden="true"></i>
+                                            {% else %}
+                                            <i class="fas fa-eye" aria-hidden="true"></i>
+                                            {% endif %}
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<style>
+.kpi-filter-active { box-shadow: 0 0 0 3px rgba(255,255,255,.55), 0 14px 34px rgba(2,6,23,.28); }
+.party-directory-table td, .party-directory-table th { vertical-align: middle; }
+#categoryList .hdc-row-actions { flex-wrap: nowrap; }
+</style>
+
+<div class="modal fade" id="editPartyModal" tabindex="-1" aria-labelledby="editPartyModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="{{ url_for('hdc_parties') }}" id="editPartyForm" data-hdc-dialog>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="edit_party">
+                <input type="hidden" name="party_id" id="editPartyId">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editPartyModalTitle"><i class="fas fa-user-edit me-2" aria-hidden="true"></i>Edit Party</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    {# Exactly the Add Party fields — same macro, same labels, same
+                       hints, filled from the row that was clicked. #}
+                    {{ party_fields(id_prefix='editParty', type_choices=type_choices,
+                                    name_options=name_options, categories=categories) }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1" aria-hidden="true"></i>Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editCategoryModal" tabindex="-1" aria-labelledby="editCategoryModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="{{ url_for('hdc_parties') }}" id="editCategoryForm" data-hdc-dialog>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="edit_category">
+                <input type="hidden" name="category_id" id="editCategoryId">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editCategoryModalTitle"><i class="fas fa-tags me-2" aria-hidden="true"></i>Edit Category</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label" for="editCategoryName">Name</label>
+                        <input type="text" class="form-control" id="editCategoryName" name="name"
+                               required maxlength="120" autocomplete="off">
+                        <div class="hdc-field-hint">Renaming keeps every party filed here and every saved filter link working.</div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label" for="editCategoryIcon">Icon</label>
+                            <select class="form-select" id="editCategoryIcon" name="icon">
+                                {% for value, label in category_icons %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="editCategoryColour">Colour</label>
+                            <select class="form-select" id="editCategoryColour" name="colour">
+                                {% for value, label in category_colours %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="editCategoryDescription">Description <span class="hdc-optional">optional</span></label>
+                        <input type="text" class="form-control" id="editCategoryDescription"
+                               name="description" maxlength="300" autocomplete="off">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1" aria-hidden="true"></i>Save Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+    function setValue(id, value) {
+        var el = document.getElementById(id);
+        if (el) el.value = value == null ? '' : value;
+    }
+
+    // ── Edit Party window ────────────────────────────────────────────────
+    var partyModalEl = document.getElementById('editPartyModal');
+    if (partyModalEl) {
+        document.querySelectorAll('.js-edit-party').forEach(function(btn){
+            btn.addEventListener('click', function(){
+                var name = btn.getAttribute('data-party-name') || '';
+                setValue('editPartyId', btn.getAttribute('data-party-id'));
+                // The combo widget reads the visible input; its hidden select holds
+                // the option that was chosen. Fill both so the name opens exactly
+                // as it was saved (and a renamed-away name still posts verbatim).
+                setValue('editPartyNameInput', name);
+                setValue('editPartyName', name);
+                setValue('editPartyType', btn.getAttribute('data-party-type') || 'other');
+                setValue('editPartyCategory', btn.getAttribute('data-party-category') || '');
+                setValue('editPartyPhone', btn.getAttribute('data-party-phone'));
+                setValue('editPartyNote', btn.getAttribute('data-party-note'));
+                if (window.bootstrap && window.bootstrap.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(partyModalEl).show();
+                }
+            });
+        });
+    }
+
+    // ── Edit Category window ─────────────────────────────────────────────
+    var categoryModalEl = document.getElementById('editCategoryModal');
+    if (categoryModalEl) {
+        document.querySelectorAll('.js-edit-category').forEach(function(btn){
+            btn.addEventListener('click', function(){
+                setValue('editCategoryId', btn.getAttribute('data-category-id'));
+                setValue('editCategoryName', btn.getAttribute('data-category-name'));
+                setValue('editCategoryDescription', btn.getAttribute('data-category-description'));
+                setValue('editCategoryIcon', btn.getAttribute('data-category-icon'));
+                setValue('editCategoryColour', btn.getAttribute('data-category-colour'));
+                if (window.bootstrap && window.bootstrap.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(categoryModalEl).show();
+                }
+            });
+        });
+    }
+
+    // ── Bulk assignment helpers ──────────────────────────────────────────
+    var checks = Array.prototype.slice.call(document.querySelectorAll('.js-party-check'));
+    var countEl = document.getElementById('bulkSelectedCount');
+    var bulkForm = document.getElementById('bulkAssignForm');
+    var all = document.getElementById('selectAllParties');
+    function refreshCount() {
+        var n = checks.filter(function(c){ return c.checked; }).length;
+        if (countEl) countEl.textContent = n;
+        if (all) all.checked = n > 0 && n === checks.length;
+    }
+    checks.forEach(function(c){ c.addEventListener('change', refreshCount); });
+    if (all) {
+        all.addEventListener('change', function(){
+            checks.forEach(function(c){ c.checked = all.checked; });
+            refreshCount();
+        });
+    }
+    if (bulkForm) {
+        bulkForm.addEventListener('submit', function(ev){
+            if (!checks.some(function(c){ return c.checked; })) {
+                ev.preventDefault();
+                alert('Tick at least one party in the table first.');
+            }
+        });
+    }
+    refreshCount();
+})();
+</script>
+{% endblock %}

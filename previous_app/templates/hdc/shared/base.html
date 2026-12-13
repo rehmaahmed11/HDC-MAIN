@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    {# width=device-width  → the layout is built for the device, not a 980px
+       desktop viewport squeezed into a phone.
+       viewport-fit=cover   → let the page paint under the notch / rounded
+       corners; the adaptive layer adds env(safe-area-inset-*) padding so no
+       control ever sits under them.
+       maximum-scale is deliberately NOT set: data-entry operators pinch-zoom
+       to read dense ledgers, and blocking that is an accessibility failure. #}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}HDC ERP{% endblock %} - Hadi Design & Construction</title>
+    <link href="/hdc_static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/hdc_static/vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/hdc_static/css/hdc.css?v={{ hdc_asset_stamp }}">
+    {% if request.path.startswith('/hdc/accounts') %}
+    <!-- Accounts & Shared Expenses styles — scoped to /hdc/accounts/** -->
+    <link rel="stylesheet" href="/hdc_static/css/accounts.css?v={{ hdc_asset_stamp }}">
+    {% endif %}
+    {% block extra_css %}{% endblock %}
+    <!-- ADAPTIVE LAYER — must stay LAST.  It retunes every section, page, form
+         and table for the screen it is on (320px phone → laptop → wide
+         desktop) without touching the 110+ templates.  Desktop rules in the
+         files above are left alone; anything below 992px is re-flowed here.
+         See static/hdc/css/responsive.css and RESPONSIVE_DESIGN.md. -->
+    <link rel="stylesheet" href="/hdc_static/css/responsive.css?v={{ hdc_asset_stamp }}">
+    <script>
+        (function(){
+            var t = localStorage.getItem('hdc_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', t);
+            document.documentElement.setAttribute('data-bs-theme', t);
+        })();
+    </script>
+    <!-- No JavaScript: the drawer cannot be toggled, so fall back to the
+         classic docked sidebar instead of hiding the navigation completely.
+         The collapsible groups need scripting to reopen, so show every group
+         and hide the arrows that would no longer do anything.
+
+         The same reasoning applies to searchable combos. In strict
+         select-valued pairs, show the named source <select> and hide its
+         mirror input. For name-valued combos, keep the named text input visible;
+         its select only supplies suggestions and has no name to post. -->
+    <noscript>
+        <style>
+            #sidebar.collapsed {
+                position: static;
+                transform: none;
+                visibility: visible;
+                height: auto;
+                min-height: 100vh;
+                box-shadow: none;
+            }
+            .sidebar-subnav.collapse {
+                display: block !important;
+                visibility: visible;
+                height: auto;
+            }
+            .sidebar-backdrop,
+            .btn-hamburger,
+            .sidebar-close,
+            .nav-group-arrow,
+            .sidebar-expand-all { display: none !important; }
+            select[data-hdc-combo-source][name] { display: block !important; }
+            input[data-hdc-combo][data-hdc-combo-strict="true"] { display: none !important; }
+        </style>
+    </noscript>
+</head>
+{% set current_permission_page = hdc_page_id_for_path(request.path) %}
+<body data-hdc-custom-access="{{ 'true' if current_user.permissions_json or current_user.record_scope_enabled else 'false' }}" data-hdc-page-write="{{ 'true' if hdc_page_allowed(current_permission_page, 'write') else 'false' }}">
+<style>
+body[data-hdc-custom-access="true"][data-hdc-page-write="false"] form[method="post"]:not([action="/hdc/logout"]),
+body[data-hdc-custom-access="true"][data-hdc-page-write="false"] form[method="POST"]:not([action="/hdc/logout"]) { display:none !important; }
+</style>
+<div id="wrapper">
+    <!-- SIDEBAR (off-canvas: hidden by default, opened with the hamburger) -->
+    <nav id="sidebar" class="collapsed" aria-label="Main navigation">
+        <div class="sidebar-brand">
+            <i class="fas fa-hard-hat" aria-hidden="true"></i>
+            <span class="brand-text">HDC ERP</span>
+            <button type="button" id="sidebarPin" class="sidebar-pin" title="Unpin sidebar (auto-hide)"
+                    aria-label="Unpin sidebar" aria-pressed="true">
+                <i class="fas fa-thumbtack" aria-hidden="true"></i>
+            </button>
+            <button type="button" id="sidebarClose" class="sidebar-close" title="Close menu" aria-label="Close menu">
+                <i class="fas fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="sidebar-divider"></div>
+        {# ── Options, grouped by the job they belong to ──────────────────────
+           Each group is a collapsible section: click its heading (or the
+           arrow on the right) to open/close the links underneath.  The group
+           that holds the page being viewed is always open and highlighted, so
+           the drawer never hides where the user is; the open/closed choice for
+           the other groups is remembered per browser by
+           core/sidebar_groups.js.  Without JavaScript the <noscript> block
+           above keeps every group open.
+
+           `match` holds the URL prefixes a link owns.  The link with the
+           LONGEST matching prefix wins, so a child page
+           (/hdc/accounts/manage) lights up its own row instead of its parent
+           (Accounts Hub), and a page that has no row of its own
+           (/hdc/accounts/cashflow) still highlights the entry point it is
+           reached from. #}
+        {% set sidebar_role = (current_user.role or '')|trim|lower %}
+        {% set sidebar_sections = [
+            {'id': 'overview', 'label': 'Overview', 'icon': 'fa-gauge-high', 'roles': [], 'links': [
+                {'label': 'Dashboard', 'icon': 'fa-tachometer-alt', 'href': url_for('hdc_dashboard'), 'permission': 'dashboard',
+                 'match': ['/hdc/', '/hdc/kpi']},
+                {'label': 'Alerts', 'icon': 'fa-bell', 'href': url_for('hdc_alerts'), 'permission': 'alerts',
+                 'match': ['/hdc/alerts']},
+            ]},
+            {'id': 'projects', 'label': 'Projects & Estimation', 'icon': 'fa-project-diagram', 'roles': [], 'links': [
+                {'label': 'Projects', 'icon': 'fa-project-diagram', 'href': url_for('hdc_projects'),
+                 'match': ['/hdc/projects', '/hdc/cost-entries']},
+                {'label': 'Stages', 'icon': 'fa-layer-group', 'href': url_for('hdc_stage_overview'),
+                 'match': ['/hdc/stages', '/hdc/stage/']},
+                {'label': 'Estimation', 'icon': 'fa-calculator', 'href': url_for('hdc_estimation'),
+                 'match': ['/hdc/estimation']},
+                {'label': 'Project Estimation', 'icon': 'fa-list-check', 'href': url_for('hdc_project_estimation'),
+                 'match': ['/hdc/project-estimation', '/project-estimation']},
+            ]},
+            {'id': 'workforce', 'label': 'Workforce', 'icon': 'fa-people-group', 'roles': [], 'links': [
+                {'label': 'Subcontractors', 'icon': 'fa-hard-hat', 'href': url_for('hdc_subcontractors'),
+                 'match': ['/hdc/subcontractor']},
+                {'label': 'Workers', 'icon': 'fa-users-cog', 'href': url_for('hdc_workers'), 'permission': 'workers',
+                 'match': ['/hdc/workers']},
+                {'label': 'Labour Card', 'icon': 'fa-id-card', 'href': url_for('hdc_labour_card'), 'permission': 'labour_card',
+                 'note': 'worker card & payable', 'match': ['/hdc/labour-card']},
+                {'label': 'Trades', 'icon': 'fa-people-carry-box', 'href': url_for('hdc_trades'),
+                 'match': ['/hdc/trades']},
+                {'label': 'Timekeeping', 'icon': 'fa-calendar-check', 'href': url_for('hdc_attendance'),
+                 'match': ['/hdc/timekeeping', '/hdc/attendance']},
+                {'label': 'Payroll', 'icon': 'fa-money-check-dollar', 'href': url_for('hdc_payroll'),
+                 'match': ['/hdc/payroll']},
+            ]},
+            {'id': 'costs', 'label': 'Costs & Overheads', 'icon': 'fa-file-invoice-dollar', 'roles': [], 'links': [
+                {'label': 'Expenses', 'icon': 'fa-receipt', 'href': url_for('hdc_expenses'),
+                 'match': ['/hdc/expenses']},
+                {'label': 'Expense Categories', 'icon': 'fa-tags', 'href': url_for('hdc_expense_categories'),
+                 'match': ['/hdc/expense_categories']},
+                {'label': 'Office Management', 'icon': 'fa-building-user', 'href': url_for('hdc_office_management'),
+                 'match': ['/hdc/office-management']},
+                {'label': 'Personal Management', 'icon': 'fa-handshake', 'href': url_for('hdc_personal_management'),
+                 'match': ['/hdc/personal-management']},
+            ]},
+            {'id': 'materials', 'label': 'Materials & Tools', 'icon': 'fa-boxes-stacked', 'roles': [], 'links': [
+                {'label': 'Purchases', 'icon': 'fa-cart-flatbed', 'href': url_for('hdc_purchase_v2_page'),
+                 'match': ['/hdc/purchase-v2', '/hdc/purchases', '/hdc/materials', '/api/v2/purchase']},
+                {'label': 'HDC Tools', 'icon': 'fa-screwdriver-wrench', 'href': url_for('hdc_tool_rental_dashboard'),
+                 'match': ['/hdc/tool-rental']},
+            ]},
+            {'id': 'parties', 'label': 'Parties', 'icon': 'fa-user-group', 'roles': [], 'links': [
+                {'label': 'All Parties', 'icon': 'fa-address-book', 'href': url_for('hdc_parties'),
+                 'note': 'directory & ledger', 'match': ['/hdc/parties']},
+            ]},
+            {'id': 'reports', 'label': 'Reports', 'icon': 'fa-chart-line', 'roles': [], 'links': [
+                {'label': 'Reports', 'icon': 'fa-chart-bar', 'href': url_for('hdc_reports'),
+                 'match': ['/hdc/reports']},
+                {'label': 'Glance Report', 'icon': 'fa-gauge-high', 'href': url_for('hdc_reports_glance'),
+                 'match': ['/hdc/reports/glance']},
+            ]},
+            {'id': 'accounts', 'label': 'Accounts & Cash', 'icon': 'fa-wallet',
+             'roles': ['admin', 'accountant'], 'links': [
+                {'label': 'Accounts', 'icon': 'fa-wallet', 'href': url_for('hdc_accounts_hub'),
+                 'match': ['/hdc/accounts']},
+                {'label': 'Record Money', 'icon': 'fa-sack-dollar', 'href': url_for('hdc_money_center'),
+                 'match': ['/hdc/accounts/money-center']},
+                {'label': 'Transaction History', 'icon': 'fa-receipt', 'href': url_for('hdc_cashflow_register'),
+                 'admin_only': True, 'match': ['/hdc/accounts/cashflow/register']},
+                {'label': 'Shared Expenses', 'icon': 'fa-users-rectangle', 'href': url_for('hdc_shared_expenses'), 'permission': 'shared_expenses',
+                 'admin_only': True, 'match': ['/hdc/accounts/shared']},
+            ]},
+            {'id': 'administration', 'label': 'Administration', 'icon': 'fa-user-gear',
+             'roles': ['admin'], 'links': [
+                {'label': 'Users', 'icon': 'fa-user-shield', 'href': url_for('hdc_users'),
+                 'match': ['/hdc/users']},
+                {'label': 'Event Recorder', 'icon': 'fa-clipboard-list', 'href': url_for('hdc_event_recorder'),
+                 'match': ['/hdc/event-recorder']},
+                {'label': 'Settings', 'icon': 'fa-gear', 'href': url_for('hdc_settings'),
+                 'match': ['/hdc/settings']},
+            ]},
+        ] %}
+        {# Apply both the role ceiling and the explicit per-user page matrix.
+           Custom users may receive selected finance links; admin-only routes
+           remain admin-only regardless of the sidebar setting. #}
+        {% set sidebar_visible = [] %}
+        {% for section in sidebar_sections %}
+            {% set role_can_see_section = (not section.roles or sidebar_role in section.roles or (current_user.permissions_json and section.id != 'administration')) %}
+            {% set visible_links = [] %}
+            {% for link in section.links %}
+                {# `admin_only` hides advanced/audit rows from non-admin users to
+                   keep the drawer simple; the pages themselves stay guarded
+                   server-side. #}
+                {% if role_can_see_section
+                      and (not link.admin_only|default(false) or sidebar_role == 'admin')
+                      and hdc_page_allowed(link.permission|default(hdc_page_id_for_path(link.href)), 'read') %}
+                    {% set _ = visible_links.append(link) %}
+                {% endif %}
+            {% endfor %}
+            {% if visible_links %}
+                {% set _ = sidebar_visible.append({'id': section.id, 'label': section.label, 'icon': section.icon, 'links': visible_links}) %}
+            {% endif %}
+        {% endfor %}
+        {# Which row is the current page?  Longest matching URL prefix wins. #}
+        {% set sidebar_active = namespace(href='', group='', group_label='', link_label='', length=-1) %}
+        {% for section in sidebar_visible %}
+            {% for link in section.links %}
+                {% for prefix in link.match %}
+                    {% if request.path.startswith(prefix) and prefix|length > sidebar_active.length %}
+                        {% set sidebar_active.href = link.href %}
+                        {% set sidebar_active.group = section.id %}
+                        {% set sidebar_active.group_label = section.label %}
+                        {% set sidebar_active.link_label = link.label %}
+                        {% set sidebar_active.length = prefix|length %}
+                    {% endif %}
+                {% endfor %}
+            {% endfor %}
+        {% endfor %}
+
+        <ul class="sidebar-nav sidebar-groups" id="sidebarGroups">
+            {% for section in sidebar_visible %}
+            {% set section_open = (section.id == sidebar_active.group) %}
+            <li class="nav-group{% if section_open %} has-current{% endif %}"
+                data-hdc-nav-section="{{ section.id }}">
+                <button type="button" class="nav-group-toggle" data-bs-toggle="collapse"
+                        data-bs-target="#sidebarSection-{{ section.id }}"
+                        aria-controls="sidebarSection-{{ section.id }}"
+                        aria-expanded="{{ 'true' if section_open else 'false' }}">
+                    <i class="fas {{ section.icon }} nav-group-icon" aria-hidden="true"></i>
+                    <span class="nav-group-label">{{ section.label }}</span>
+                    <i class="fas fa-chevron-down nav-group-arrow" aria-hidden="true"></i>
+                </button>
+                <ul class="sidebar-subnav collapse{% if section_open %} show{% endif %}"
+                    id="sidebarSection-{{ section.id }}">
+                    {% for link in section.links %}
+                    {% set link_active = (link.href == sidebar_active.href) %}
+                    <li class="nav-item{% if link_active %} active{% endif %}">
+                        <a href="{{ link.href }}"{% if link_active %} aria-current="page"{% endif %}>
+                            <i class="fas {{ link.icon }}" aria-hidden="true"></i>
+                            <span>{{ link.label }}</span>
+                            {% if link.badge %}<span class="badge bg-success ms-1" style="font-size:0.55rem;">{{ link.badge }}</span>{% endif %}
+                            {% if link.note %}<span class="small text-muted ms-1" style="font-size:0.6rem;">{{ link.note }}</span>{% endif %}
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <div class="sidebar-footer">
+            <div class="sidebar-divider"></div>
+            {# One control for the whole drawer: open or close every group at once
+               (handled by core/collapse_groups.js, which also keeps the label,
+               arrow and aria-expanded state in sync). #}
+            <button type="button" class="sidebar-expand-all" data-hdc-collapse-group=".sidebar-subnav"
+                    data-expand-label="Expand all sections" data-collapse-label="Collapse all sections">
+                <i class="fas fa-angles-down" data-hdc-collapse-icon aria-hidden="true"></i>
+                <span data-hdc-collapse-label>Expand all sections</span>
+            </button>
+            <div class="sidebar-divider"></div>
+            <ul class="sidebar-nav">
+                <li class="nav-item">
+                    <form method="POST" action="{{ url_for('hdc_logout') }}" class="m-0">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-link nav-link text-danger-light p-0 text-start w-100" style="text-decoration:none;">
+                            <i class="fas fa-sign-out-alt"></i><span>Logout</span>
+                        </button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Click-away veil shown while the sidebar is open -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- CONTENT -->
+    <div id="page-content">
+        <!-- TOPBAR -->
+        <nav class="topbar">
+            <button id="sidebarToggle" class="btn-hamburger" type="button" title="Open menu"
+                    aria-label="Toggle navigation menu" aria-controls="sidebar" aria-expanded="false">
+                <i class="fas fa-bars" id="sidebarToggleIcon" aria-hidden="true"></i>
+            </button>
+            {% set heading_plain = self.page_heading()|striptags|trim %}
+            <div class="topbar-title" title="{{ self.page_heading()|striptags|trim }}">
+                <span class="topbar-breadcrumb">
+                    {% if sidebar_active.group_label and sidebar_active.group != 'overview' %}
+                    <span class="topbar-crumb-parent topbar-crumb-group">{{ sidebar_active.group_label }}</span>
+                    <i class="fas fa-chevron-right topbar-crumb-sep topbar-crumb-group" aria-hidden="true"></i>
+                    {% endif %}
+                    {% if sidebar_active.href and sidebar_active.link_label and request.path != sidebar_active.href and sidebar_active.link_label|lower != heading_plain|lower %}
+                    <a href="{{ sidebar_active.href }}" class="topbar-crumb-parent">{{ sidebar_active.link_label }}</a>
+                    <i class="fas fa-chevron-right topbar-crumb-sep" aria-hidden="true"></i>
+                    {% endif %}
+                    <span class="topbar-crumb-current">{% block page_heading %}{% endblock %}</span>
+                </span>
+            </div>
+            <div class="topbar-right">
+                <button id="quickJumpBtn" type="button" class="btn-quick-jump" title="Quick jump to any page (Ctrl+K or /)" aria-label="Quick jump to page">
+                    <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                    <span class="quick-jump-label">Jump</span>
+                    <kbd class="quick-jump-kbd">Ctrl+K</kbd>
+                </button>
+                {% if hdc_page_allowed('alerts', 'read') %}
+                <a href="{{ url_for('hdc_alerts') }}" class="btn-theme position-relative" title="Alerts" aria-label="Alerts">
+                    <i class="fas fa-bell" aria-hidden="true"></i>
+                    {% if alert_count and alert_count > 0 %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        {{ alert_count }}
+                    </span>
+                    {% endif %}
+                </a>
+                {% endif %}
+                <button id="themeToggle" type="button" class="btn-theme" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">
+                    <i class="fas fa-moon" id="themeIcon" aria-hidden="true"></i>
+                </button>
+                <div class="topbar-user">
+                    <i class="fas fa-user-circle me-1" aria-hidden="true"></i>
+                    <span>{{ current_user.username }}</span>
+                </div>
+            </div>
+        </nav>
+
+        <!-- FLASH MESSAGES
+             The queue is popped exactly once, here, because a second
+             get_flashed_messages() call would find it empty.  Pages that show
+             the entry-result dialogue box read the same list back out of
+             `hdc_flashes` (shared/_result_dialog.html), so the banner and the
+             dialog can never disagree about what happened.  The banner stays in
+             the markup as the no-JavaScript path: core/dialog.js only folds it
+             away on the pages that mount the dialog. -->
+        {% set hdc_flashes = get_flashed_messages(with_categories=true) %}
+        <div class="px-4 pt-3" id="flashMessages">
+          {% for cat, msg in hdc_flashes %}
+            <div class="alert alert-{{ cat }} alert-dismissible fade show py-2" role="alert">
+              {{ msg }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        </div>
+        {# The entry-result dialogue box is mounted here — for every screen of
+           every module — after the banner and after the flash queue is popped,
+           so any entry save anywhere reports its verdict in the same centred
+           box. core/dialog.js reads the payload and folds the banner away. #}
+        {% include 'shared/_result_dialog.html' %}
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content px-4 pb-4">
+            {% if hdc_exact_access() %}<div class="alert alert-info small py-2 mt-2"><i class="fas fa-shield-halved me-1" aria-hidden="true"></i>Only administrator-assigned data is shown. Calculated totals reflect visible records, not necessarily the full project or company.</div>{% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<script src="/hdc_static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+<script src="/hdc_static/vendor/chartjs/chart.umd.js"></script>
+<script src="/hdc_static/js/core/layout.js"></script>
+<script src="/hdc_static/js/core/sidebar_groups.js"></script>
+<script src="/hdc_static/js/core/theme.js"></script>
+<!-- The entry-result dialogue box runs before core/forms.js so a submit that
+     the dialog blocks is the one whose double-click lock gets released. -->
+<script src="/hdc_static/js/core/dialog.js"></script>
+<script src="/hdc_static/js/core/forms.js"></script>
+<script src="/hdc_static/js/core/combo.js"></script>
+<script src="/hdc_static/js/core/audit.js"></script>
+<!-- Every ordinary table becomes a stack of record cards on a phone.  Loaded
+     after core/audit.js so the "Entered by" column it appends is labelled
+     too; it also re-scans when that column arrives from its async fetch. -->
+<script src="/hdc_static/js/core/responsive_tables.js?v={{ hdc_asset_stamp }}"></script>
+<script src="/hdc_static/js/core/collapse_groups.js"></script>
+<script src="/hdc_static/js/core/quick_jump.js?v={{ hdc_asset_stamp }}"></script>
+<script>
+(function () {
+    var tokenMeta = document.querySelector('meta[name=\"csrf-token\"]');
+    if (!tokenMeta) return;
+    var token = tokenMeta.getAttribute('content') || '';
+    if (!token) return;
+
+    // Attach the CSRF token to same-origin JSON/fetch mutations as well as
+    // normal forms.  The server intentionally does not exempt JSON requests.
+    var originalFetch = window.fetch;
+    if (originalFetch && !window.__hdcFetchCsrfInstalled) {
+        window.__hdcFetchCsrfInstalled = true;
+        window.fetch = function (input, init) {
+            init = init || {};
+            var method = (init.method || (input && input.method) || 'GET').toUpperCase();
+            if (['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(method) !== -1) {
+                var headers = new Headers(init.headers || {});
+                var target = (typeof input === 'string') ? input : (input && input.url) || '';
+                var sameOrigin = !/^https?:\/\//i.test(target) || target.indexOf(window.location.origin) === 0;
+                if (sameOrigin && !headers.has('X-CSRFToken')) headers.set('X-CSRFToken', token);
+                init.headers = headers;
+            }
+            return originalFetch.call(this, input, init);
+        };
+    }
+
+    var forms = document.querySelectorAll('form');
+    forms.forEach(function (f) {
+        var method = (f.getAttribute('method') || 'GET').toUpperCase();
+        if (method !== 'POST') return;
+        var existing = f.querySelector('input[name=\"_csrf_token\"]');
+        if (existing) {
+            // A form rendered by an imported macro carries the input but not
+            // the token; fill it instead of skipping the form (server-side
+            // injection does the same for browsers without JavaScript).
+            if (!existing.value) existing.value = token;
+            return;
+        }
+        var i = document.createElement('input');
+        i.type = 'hidden';
+        i.name = '_csrf_token';
+        i.value = token;
+        f.appendChild(i);
+    });
+})();
+
+// Prevent number input changes on mouse wheel scroll
+document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('wheel', function(e) {
+        if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
+            e.target.blur();
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, { passive: false });
+});
+</script>
+<script>
+// Jump-to-page field used by the shared pagination component (and any page
+// that renders an equivalent <input name="page"> form). Keeps every current
+// filter in the query string and only replaces the `page` param.
+function hdcJumpToPage(event) {
+    event.preventDefault();
+    var form = event.target;
+    var input = form.querySelector('input[name="page"]');
+    if (!input) return false;
+    var max = parseInt(input.max, 10) || 1;
+    var page = parseInt(input.value, 10);
+    if (!page || page < 1) page = 1;
+    if (max && page > max) page = max;
+    var url = new URL(window.location.href);
+    if (url.searchParams.get('page') === String(page)) return false;
+    url.searchParams.set('page', String(page));
+    window.location.assign(url.pathname + url.search + url.hash);
+    return false;
+}
+</script>
+{% block extra_js %}{% endblock %}
+<script>
+// Remove common edit/mutation shortcuts from read-only custom pages. The POST
+// forms are also hidden in server-rendered CSS; server authorization is the
+// actual boundary and is enforced independently of this convenience layer.
+(function(){
+  var body=document.body;
+  if(!body || body.dataset.hdcCustomAccess!=='true' || body.dataset.hdcPageWrite!=='false') return;
+  var actionPath=/(?:\/edit|\/delete|\/void|\/restore|\/remove|\/toggle|\/suspend|\/activate|\/payment|\/pay|\/advance|\/rate|\/status|\/sub-progress|\/add_subcontractor|\/stage\/add|\/bulk_stages|\/return|\/transfer|\/scrap|\/purchase)(?:\/|$|[?#])/i;
+  document.querySelectorAll('a[href]').forEach(function(link){
+    if(actionPath.test(new URL(link.href,window.location.href).pathname)) link.hidden=true;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+{% extends "shared/base.html" %}
+{% block title %}Projects{% endblock %}
+{% block page_heading %}Projects{% endblock %}
+
+{% block content %}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('projects', 'projects') }}
+<div class="d-flex justify-content-between align-items-center mt-2 mb-3">
+    <h5 class="mb-0"><i class="fas fa-project-diagram me-2 text-mint"></i>All Projects ({{ pg_total_items }})</h5>
+    {% if hdc_page_allowed('project_create', 'write') and hdc_record_allowed('hdc_project', none, 'create') %}<a href="{{ url_for('hdc_add_project') }}" class="btn btn-mint btn-sm"><i class="fas fa-plus me-1"></i>New Project</a>{% endif %}
+</div>
+
+<div class="card hdc-card">
+<div class="table-responsive">
+<table class="table hdc-table">
+    <thead><tr>
+        <th>Code</th><th>Name</th><th>Client / Owner</th><th>Location</th><th>Type</th>
+        {% if hdc_page_allowed('project_financials') %}<th>Contract Value</th><th>Received</th><th>Net Profit</th>{% endif %}<th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for p in projects %}
+    <tr {{ p|hdc_row_attrs }}>
+        <td><span class="badge bg-secondary">{{ p.project_code }}</span></td>
+        <td><strong><a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="text-decoration-none hdc-name-link" title="Open project detail">{{ p.name }}</a></strong></td>
+        <td class="small">
+            {% if p.client %}
+            {% if client_party_links.get(p.id) %}
+            <a href="{{ url_for('hdc_party_ledger', party_id=client_party_links[p.id]) }}"
+               class="fw-semibold text-decoration-none" title="Open this client's Party ledger">
+                <i class="fas fa-user-tie me-1 text-muted"></i>{{ p.client }}
+            </a>
+            {% else %}
+            <span class="fw-semibold"><i class="fas fa-user-tie me-1 text-muted"></i>{{ p.client }}</span>
+            {% endif %}
+            {% if p.client_phone %}<div class="text-muted">{{ p.client_phone }}</div>{% endif %}
+            {% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        <td class="text-muted small">{{ p.location or '—' }}</td>
+        <td><span class="badge bg-info text-dark">{{ p.contract_type }}</span></td>
+        {% if hdc_page_allowed('project_financials') %}<td>{{ "{:,.0f}".format(p.owner_contract_value) }}</td>
+        <td>{{ "{:,.0f}".format(p.total_received) }}</td>
+        <td class="{% if p.net_profit >= 0 %}text-success fw-bold{% else %}text-danger fw-bold{% endif %}">
+            {{ "{:,.0f}".format(p.net_profit) }}
+        </td>
+        {% endif %}
+        <td><span class="badge {% if p.status in ['Active','active'] %}bg-success{% else %}bg-secondary{% endif %}">{{ p.status }}</span></td>
+        <td>
+            <a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="btn btn-sm btn-outline-primary" title="View details" aria-label="View details"><i class="fas fa-eye"></i></a>
+            {% if hdc_page_allowed('project_detail', 'write') and hdc_record_allowed('hdc_project', p.id, 'write') %}<a href="{{ url_for('hdc_edit_project', pid=p.id) }}" class="btn btn-sm btn-outline-secondary" title="Edit" aria-label="Edit"><i class="fas fa-edit"></i></a>{% endif %}
+        </td>
+    </tr>
+    {% else %}
+    <tr {{ p|hdc_row_attrs }}><td colspan="10" class="text-center text-muted py-4">No accessible projects. {% if hdc_page_allowed('project_create', 'write') and hdc_record_allowed('hdc_project', none, 'create') %}<a href="{{ url_for('hdc_add_project') }}">Add one</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% include 'shared/_pagination.html' %}
+</div>
+<div class="alert alert-info small mt-3">
+    <i class="fas fa-link me-1"></i><strong>Projects ↔ Parties integration:</strong> Each project's Client / Owner is auto-linked to <a href="{{ url_for('hdc_parties', category='client') }}">Parties → Clients / Owners</a>. Creating a project creates the Party if missing; the Party page shows all projects + combined receivable. The reverse also works: open a party and choose <em>New Project</em> to create a project already linked to that client. Use <a href="{{ url_for('hdc_parties') }}">Sync Project Clients</a> to backfill old projects.
+</div>
+{% endblock %}

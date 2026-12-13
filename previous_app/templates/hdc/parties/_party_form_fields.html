@@ -1,0 +1,82 @@
+{# ── One Party form ─────────────────────────────────────────────────────────
+   The single field set used both to *create* a party and to *edit* one.
+   The Add Party card and the Edit Party window include this exact macro, in
+   this exact order, with the same labels, hints and controls.  A detail that
+   can be captured at creation is therefore always visible and editable later;
+   the two forms cannot drift apart when a field is added.
+
+   Parameters
+     party        the CashFlowParty being edited (None on the Add form)
+     id_prefix    prefix for every control id ('party' / 'editParty'); the
+                  combo widget keys off these ids
+     type_choices type_choice_groups() — grouped like the KPI buckets
+     name_options searchable names for the Name combo
+     categories   the operator's PartyCategory rows (KPI cards / filters);
+                  the Category select is built from this list, never from a
+                  hard-coded tuple.
+#}
+{% from "shared/_combo_field.html" import combo_field %}
+
+{% macro party_fields(party=None, id_prefix='party', type_choices=[], name_options=[], categories=[]) %}
+    <div class="mb-2">
+        {{ combo_field('name', id_prefix ~ 'Name', name_options,
+           label='Name', placeholder='Search or type a party…',
+           required=true,
+           hint='Pick an existing name or type a new one.',
+           value=(party.name if party and party.name else ''),
+           max_items=80) }}
+    </div>
+    <div class="mb-2">
+        <label class="form-label" for="{{ id_prefix }}Type">Type</label>
+        <select class="form-select" id="{{ id_prefix }}Type" name="party_type">
+            {% for gkey, glabel, options in type_choices %}
+            <optgroup label="{{ glabel }}">
+                {% for value, label in options %}
+                <option value="{{ value }}"
+                        {% if party and (party.party_type or 'other') == value %}selected{% elif not party and value == 'lender' %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </optgroup>
+            {% endfor %}
+        </select>
+        <div class="hdc-field-hint">
+            Loan Parties feed loan Money In / Out; External Customers feed HDC Tools.
+            <strong>Client / Owner</strong> is linked to Projects — a project client auto-creates a party here.
+            Type controls behaviour; Category (below) controls how the directory groups it.
+        </div>
+    </div>
+    <div class="mb-2">
+        <label class="form-label" for="{{ id_prefix }}Category">Category</label>
+        {# An automatic filing carries a category_id too (the bucket it is
+           currently derived into), so the select must offer "Automatic"
+           based on category_auto — not merely on category_id being empty.
+           Otherwise opening Edit to change a phone number would quietly pin
+           the party and stop it following its type. #}
+        {% set auto_selected = (not party) or party.category_auto or (not party.category_id) %}
+        <select class="form-select" id="{{ id_prefix }}Category" name="category_id">
+            <option value="" {% if auto_selected %}selected{% endif %}>Automatic — from the party type</option>
+            {% for cat in categories %}
+            {# A retired category is not offered for new filing, but stays
+               visible when it is where this party is already filed. #}
+            {% if cat.is_active or (party and party.category_id == cat.id) %}
+            <option value="{{ cat.id }}" {% if party and not auto_selected and party.category_id == cat.id %}selected{% endif %}>{{ cat.name }}{% if not cat.is_active %} (retired){% endif %}</option>
+            {% endif %}
+            {% endfor %}
+        </select>
+        <div class="hdc-field-hint">
+            Your own grouping — create, rename or retire categories in the
+            <strong>Party Categories</strong> card. Parties can be moved here or in bulk from the directory.
+        </div>
+    </div>
+    <div class="mb-2">
+        <label class="form-label" for="{{ id_prefix }}Phone">Phone <span class="hdc-optional">optional</span></label>
+        <input type="text" class="form-control" id="{{ id_prefix }}Phone" name="phone"
+               value="{{ party.phone if party and party.phone else '' }}"
+               maxlength="40" autocomplete="off" placeholder="03xx-xxxxxxx">
+    </div>
+    <div class="mb-2">
+        <label class="form-label" for="{{ id_prefix }}Note">Note <span class="hdc-optional">optional</span></label>
+        <input type="text" class="form-control" id="{{ id_prefix }}Note" name="note"
+               value="{{ party.note if party and party.note else '' }}"
+               maxlength="300" autocomplete="off" placeholder="Anything worth remembering">
+    </div>
+{% endmacro %}

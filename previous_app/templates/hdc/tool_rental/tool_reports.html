@@ -1,0 +1,404 @@
+{% extends "shared/base.html" %}
+{% block title %}Tool Rental Reports{% endblock %}
+{% block page_heading %}Tool Reports{% endblock %}
+
+{% block content %}
+{% set tools_active = 'reports' %}
+{% from "shared/_combo_field.html" import combo_field, combo_select %}
+{% include "tool_rental/_tools_nav.html" %}
+{% include "tool_rental/_scope_note.html" %}
+
+<div class="row g-3 mt-1">
+    <div class="col-6 col-md-2"><div class="kpi-card kpi-blue"><div class="kpi-icon"><i class="fas fa-tools"></i></div><div class="kpi-value">{{ "%.0f"|format(kpis.total_tools) }}</div><div class="kpi-label">Total Tools</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card kpi-orange"><div class="kpi-icon"><i class="fas fa-dolly"></i></div><div class="kpi-value">{{ "%.0f"|format(kpis.rented_out) }}</div><div class="kpi-label">Rented Out</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card kpi-teal"><div class="kpi-icon"><i class="fas fa-file-contract"></i></div><div class="kpi-value">{{ kpis.active_rentals }}</div><div class="kpi-label">Active Rentals</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card kpi-green"><div class="kpi-icon"><i class="fas fa-hand-holding-usd"></i></div><div class="kpi-value small">{{ "{:,.0f}".format(kpis.total_amount) }}</div><div class="kpi-label">Total Amount</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card kpi-red"><div class="kpi-icon"><i class="fas fa-clock"></i></div><div class="kpi-value small">{{ "{:,.0f}".format(kpis.pending_amount) }}</div><div class="kpi-label">Pending Amount</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card kpi-purple"><div class="kpi-icon"><i class="fas fa-exclamation-triangle"></i></div><div class="kpi-value">{{ "%.0f"|format(kpis.pending_tools) }}</div><div class="kpi-label">Pending Tools</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card kpi-teal"><div class="kpi-icon"><i class="fas fa-cart-plus"></i></div><div class="kpi-value small">{{ "{:,.0f}".format(purchase_totals.value) }}</div><div class="kpi-label">Purchased ({{ "%.0f"|format(purchase_totals.qty) }} pcs)</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card kpi-red"><div class="kpi-icon"><i class="fas fa-trash-can"></i></div><div class="kpi-value small">{{ "{:,.0f}".format(scrap_totals.value) }}</div><div class="kpi-label">Scrapped ({{ "%.0f"|format(scrap_totals.qty) }} pcs)</div></div></div>
+</div>
+
+<div class="card hdc-card mt-3">
+    <div class="card-header hdc-card-header d-flex justify-content-between">
+        <span><i class="fas fa-filter me-2"></i>Filters — By Site, By Tool, By Date Range, By Customer, By Status, All Possible</span>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('hdc_tool_rental') }}" class="btn btn-sm btn-outline-secondary">Rentals Hub</a>
+            <a href="{{ url_for('hdc_tool_rental_tracking') }}" class="btn btn-sm btn-outline-secondary">Tracking</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="row g-2">
+            <div class="col-md-2">
+                {{ combo_field('q', 'toolReportSearch', known_customers,
+                   label='Search', value=filters.search_text or '',
+                   placeholder='Rental code or customer…', max_items=60) }}
+            </div>
+            <div class="col-md-2">
+                {{ combo_select('project_id', 'reportProject', project_options,
+                   label='Site / Project',
+                   placeholder='Search site, project, or client…',
+                   selected=filters.project_id, max_items=80) }}
+            </div>
+            <div class="col-md-2">
+                {{ combo_select('tool_id', 'reportTool', tool_options,
+                   label='Tool', placeholder='Search tool name or code…',
+                   selected=filters.tool_id, max_items=80) }}
+            </div>
+            <div class="col-md-2"><label class="form-label">Renter Type</label><select name="renter_type" class="form-select"><option value="">All</option><option value="internal" {% if filters.renter_type=='internal' %}selected{% endif %}>Internal</option><option value="external" {% if filters.renter_type=='external' %}selected{% endif %}>External</option></select></div>
+            <div class="col-md-1"><label class="form-label">Status</label><select name="status" class="form-select"><option value="">All</option><option value="active" {% if filters.status=='active' %}selected{% endif %}>Active</option><option value="partially_returned" {% if filters.status=='partially_returned' %}selected{% endif %}>Partial</option><option value="returned" {% if filters.status=='returned' %}selected{% endif %}>Returned</option><option value="overdue" {% if filters.status=='overdue' %}selected{% endif %}>Overdue</option><option value="closed" {% if filters.status=='closed' %}selected{% endif %}>Closed</option></select></div>
+            <div class="col-md-1"><label class="form-label">Payment</label><select name="payment_status" class="form-select"><option value="">All</option><option value="unpaid" {% if filters.payment_status=='unpaid' %}selected{% endif %}>Unpaid</option><option value="partial" {% if filters.payment_status=='partial' %}selected{% endif %}>Partial</option><option value="paid" {% if filters.payment_status=='paid' %}selected{% endif %}>Paid</option><option value="credit" {% if filters.payment_status=='credit' %}selected{% endif %}>Credit</option><option value="no_charge" {% if filters.payment_status=='no_charge' %}selected{% endif %}>No Charge</option></select></div>
+            <div class="col-md-1"><label class="form-label">Billing</label><select name="billing_type" class="form-select"><option value="">All</option><option value="no_charge" {% if filters.billing_type=='no_charge' %}selected{% endif %}>No Charge</option><option value="fixed_fee" {% if filters.billing_type=='fixed_fee' %}selected{% endif %}>Fixed</option><option value="per_day" {% if filters.billing_type=='per_day' %}selected{% endif %}>Per Day</option></select></div>
+            <div class="col-md-2"><label class="form-label">Date From</label><input type="date" name="date_from" value="{{ filters.date_from or '' }}" class="form-control"></div>
+            <div class="col-md-2"><label class="form-label">Date To</label><input type="date" name="date_to" value="{{ filters.date_to or '' }}" class="form-control"></div>
+            <div class="col-md-2 d-flex align-items-end gap-2"><button type="submit" class="btn btn-mint"><i class="fas fa-search me-1"></i>Generate</button><a href="{{ url_for('hdc_tool_rental_reports') }}" class="btn btn-outline-secondary">Reset</a></div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3 mt-3">
+    <div class="col-lg-6">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-cart-plus me-2"></i>Purchases — Stock In</span>
+                <span class="badge bg-secondary">{{ purchases|length }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0">
+                    <thead><tr><th>Date</th><th>Tool</th><th class="text-center">Qty</th><th class="text-end">Unit</th><th class="text-end">Total</th><th>Supplier / Ref</th></tr></thead>
+                    <tbody>
+                    {% for p in purchases %}
+                        <tr {{ p|hdc_row_attrs }}>
+                            <td>{{ p.purchase_date }}</td>
+                            <td>{{ p.tool.name if p.tool else p.tool_id }}<br><small class="text-muted">{{ p.purchase_code }}</small></td>
+                            <td class="text-center fw-bold">{{ "%.0f"|format(p.qty or 0) }}</td>
+                            <td class="text-end">{{ "{:,.0f}".format(p.unit_cost or 0) }}</td>
+                            <td class="text-end">{{ "{:,.0f}".format(p.total_cost or 0) }}</td>
+                            <td><small>{{ p.supplier or '-' }}{% if p.reference %}<br>{{ p.reference }}{% endif %}</small></td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-3">No purchases in this filter.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold"><td colspan="2">Total</td><td class="text-center">{{ "%.0f"|format(purchase_totals.qty) }}</td><td></td><td class="text-end">{{ "{:,.0f}".format(purchase_totals.value) }}</td><td></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-trash-can me-2"></i>Scrap — Discarded / Lost</span>
+                <span class="badge bg-secondary">{{ scraps|length }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0">
+                    <thead><tr><th>Date</th><th>Tool</th><th class="text-center">Qty</th><th>Reason</th><th class="text-end">Written off</th><th>Notes</th></tr></thead>
+                    <tbody>
+                    {% for s in scraps %}
+                        <tr {{ s|hdc_row_attrs }}>
+                            <td>{{ s.scrap_date }}</td>
+                            <td>{{ s.tool.name if s.tool else s.tool_id }}<br><small class="text-muted">{{ s.scrap_code }}</small></td>
+                            <td class="text-center fw-bold">{{ "%.0f"|format(s.qty or 0) }}</td>
+                            <td><span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">{{ s.reason_label }}</span></td>
+                            <td class="text-end">{{ "{:,.0f}".format(s.value_written_off or 0) }}</td>
+                            <td><small>{{ s.notes or s.reference or '-' }}</small></td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-3">Nothing scrapped in this filter.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold"><td colspan="2">Total</td><td class="text-center">{{ "%.0f"|format(scrap_totals.qty) }}</td><td></td><td class="text-end">{{ "{:,.0f}".format(scrap_totals.value) }}</td><td></td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card hdc-card mt-3">
+    <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fas fa-box-archive me-2"></i>Archived tools — history kept, stock not counted</span>
+        <span class="d-flex gap-2 align-items-center">
+            {% if include_archived %}
+                <a class="btn btn-sm btn-warning" href="{{ hide_archived_url }}">
+                    <i class="fas fa-eye-slash me-1"></i>Hide archived from registers</a>
+            {% else %}
+                <a class="btn btn-sm btn-outline-secondary" href="{{ show_archived_url }}">
+                    <i class="fas fa-eye me-1"></i>Include archived in registers</a>
+            {% endif %}
+        </span>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small mb-2">
+            The KPI strip and the registers above count <strong>live tools only</strong>, so they always tie.
+            Archived tools keep their purchase and write-off history here, and can be restored.
+            {% if kpis.archived_tool_types %}{{ kpis.archived_tool_types }} archived tool type(s),
+            {{ "{:,.0f}".format(kpis.archived_purchase_value) }} PKR of purchases and
+            {{ "{:,.0f}".format(kpis.archived_scrapped_value) }} PKR of write-offs are outside the live figures.{% endif %}
+        </p>
+        <div class="table-responsive">
+            <table class="table hdc-table table-sm mb-0">
+                <thead><tr>
+                    <th>Code</th><th>Tool</th><th>Category</th><th class="text-center">Owned</th>
+                    <th class="text-center">Markings</th><th class="text-center">Purchased</th>
+                    <th class="text-end">Purchase value</th><th class="text-center">Scrapped</th>
+                    <th>Archived</th><th class="text-center">Restore</th>
+                </tr></thead>
+                <tbody>
+                {% for row in archived_tools %}
+                    <tr {{ row|hdc_row_attrs }}>
+                        <td class="text-nowrap">{{ row.code }}</td>
+                        <td>{{ row.name }}</td>
+                        <td>{{ row.category }}</td>
+                        <td class="text-center">{{ "%g"|format(row.owned_qty) }}</td>
+                        <td class="text-center">{{ row.serials }}</td>
+                        <td class="text-center">{{ "%g"|format(row.purchased_qty) }} ({{ row.purchases }})</td>
+                        <td class="text-end">{{ "{:,.0f}".format(row.purchase_value) }}</td>
+                        <td class="text-center">{{ "%g"|format(row.scrapped_qty) }} ({{ row.scraps }})</td>
+                        <td class="small">
+                            {{ row.archived_at.strftime('%d-%b-%Y') if row.archived_at else '—' }}
+                            {% if row.reason %}<span class="d-block text-muted">{{ row.reason }}</span>{% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if can_write_tools %}
+                            <form method="post" action="{{ url_for('hdc_tool_rental_tool_restore', tool_id=row.tool_id) }}" data-hdc-dialog>
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="return_to" value="reports">
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    <i class="fas fa-rotate-left me-1"></i>Restore</button>
+                            </form>
+                            {% else %}<span class="text-muted small">—</span>{% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="10" class="text-center text-muted py-3">No archived tools.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-3">
+    <div class="col-md-3">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header"><i class="fas fa-chart-pie me-2"></i>Summary — Filtered Rentals</div>
+            <div class="card-body">
+                <div class="hdc-info-list">
+                    <div class="hdc-info-item"><span class="hdc-info-label">Rentals Count</span><span class="hdc-info-value">{{ rentals|length }}</span></div>
+                    <div class="hdc-info-item"><span class="hdc-info-label">Total Rented Qty</span><span class="hdc-info-value">{{ "%.0f"|format(total_rented) }}</span></div>
+                    <div class="hdc-info-item"><span class="hdc-info-label">Total Returned</span><span class="hdc-info-value">{{ "%.0f"|format(total_returned) }}</span></div>
+                    <div class="hdc-info-item"><span class="hdc-info-label">Pending Tools</span><span class="hdc-info-value text-danger fw-bold">{{ "%.0f"|format(total_pending_tools) }}</span></div>
+                    <div class="hdc-info-item"><span class="hdc-info-label">Total Amount</span><span class="hdc-info-value">{{ "{:,.0f}".format(total_amount) }}</span></div>
+                    <div class="hdc-info-item"><span class="hdc-info-label">Total Paid</span><span class="hdc-info-value text-success">{{ "{:,.0f}".format(total_paid) }}</span></div>
+                    <div class="hdc-info-item"><span class="hdc-info-label">Pending Amount</span><span class="hdc-info-value text-danger fw-bold">{{ "{:,.0f}".format(total_pending_amount) }}</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card hdc-card mt-3">
+            <div class="card-header hdc-card-header"><i class="fas fa-tools me-2"></i>Per Tool Breakdown</div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0">
+                    <thead><tr><th>Tool</th><th>Rented</th><th>Returned</th><th>Pending</th><th>Amount</th></tr></thead>
+                    <tbody>
+                    {% for tid, data in tool_breakdown.items() %}
+                        <tr><td>{{ data.tool.name if data.tool else tid }}<br><small>{{ data.tool.tool_code if data.tool else '' }}</small></td><td>{{ "%.0f"|format(data.rented) }}</td><td>{{ "%.0f"|format(data.returned) }}</td><td><span class="badge {% if data.pending>0 %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ "%.0f"|format(data.pending) }}</span></td><td>{{ "{:,.0f}".format(data.amount) }}</td></tr>
+                    {% else %}
+                        <tr><td colspan="5" class="text-center text-muted">No data</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="col-md-9">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-list me-2"></i>Detailed Rentals — {{ rentals|length }} records</span>
+                <small class="text-muted">Compact list — View opens the complete rental record</small>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0 tool-report-rentals-table">
+                    <thead><tr><th>Code</th><th>Date</th><th>Renter</th><th>Site / Customer</th><th>Tools</th><th>Amount</th><th>Pending</th><th>Status</th><th>View</th></tr></thead>
+                    <tbody>
+                    {% for rental_detail in report_rentals %}
+                        {% set r = rental_detail.rental %}
+                        <tr {{ rental_detail|hdc_row_attrs }}>
+                            <td><span class="badge bg-secondary">{{ r.rental_code }}</span></td>
+                            <td class="text-nowrap">{{ r.rental_date }}<br><small>Exp: {{ r.expected_return_date or '-' }}</small></td>
+                            <td><span class="badge {% if r.renter_type=='internal' %}bg-primary{% else %}bg-info{% endif %}">{{ r.renter_type }}</span><br><small>{{ r.billing_type }}</small></td>
+                            <td>{% if r.renter_type=='internal' %}{{ r.project.name if r.project else '-' }}{% else %}{{ r.customer_name or 'External Customer' }}{% endif %}</td>
+                            <td class="text-nowrap">
+                                <strong>{{ rental_detail.tool_count }} type(s)</strong><br>
+                                <small>{{ "%.0f"|format(r.total_rented_qty or 0) }} qty · Ret {{ "%.0f"|format(r.total_returned_qty or 0) }}</small>
+                            </td>
+                            <td class="text-nowrap">
+                                {% if r.billing_type=='no_charge' %}<span class="badge bg-secondary">No Charge</span>{% else %}
+                                T: {{ "{:,.0f}".format(r.total_amount or 0) }}<br>P: {{ "{:,.0f}".format(r.total_paid or 0) }}
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="badge {% if r.total_pending_tools>0 %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ "%.0f"|format(r.total_pending_tools) }} tools</span>
+                                {% if r.billing_type!='no_charge' %}<small class="d-block">{{ "{:,.0f}".format(r.total_pending_amount) }} due</small>{% endif %}
+                            </td>
+                            <td><span class="badge {% if r.status=='active' %}bg-primary{% elif r.status=='partially_returned' %}bg-warning text-dark{% elif r.status=='overdue' %}bg-danger{% else %}bg-success{% endif %}">{{ r.status }}</span><br><span class="badge bg-secondary">{{ r.payment_status }}</span></td>
+                            <td>
+                                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('hdc_tool_rental_detail', rental_id=r.id) }}"
+                                   title="View tools, payments and complete movement history">
+                                    <i class="fas fa-eye me-1" aria-hidden="true"></i>View
+                                </a>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="9" class="text-center text-muted py-4">No rentals match filters. Try different date range / site / tool.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-3">
+    <div class="col-12">
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span><i class="fas fa-map-location-dot me-2"></i>By Site / Client</span>
+                <small class="text-muted">One compact line per location — View opens all tools and movement paths</small>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0 tool-report-location-table">
+                    <thead><tr><th>Site / Customer</th><th class="text-center">Rentals</th><th class="text-center">Tool Types</th><th class="text-center">Rented</th><th class="text-center">Pending</th><th class="text-end">Pending Amt</th><th class="text-center">View</th></tr></thead>
+                    <tbody>
+                    {% for sid, data in site_breakdown.items() %}
+                        <tr>
+                            <td>
+                                <strong>{{ data.label }}</strong>
+                                {% if data.client %}<small class="d-block text-muted">Client: {{ data.client }}</small>{% endif %}
+                            </td>
+                            <td class="text-center">{{ data.count }}</td>
+                            <td class="text-center"><span class="badge bg-secondary">{{ data.tool_count }}</span></td>
+                            <td class="text-center">{{ "%.0f"|format(data.rented) }}</td>
+                            <td class="text-center">{{ "%.0f"|format(data.pending_tools) }}</td>
+                            <td class="text-end">{{ "{:,.0f}".format(data.pending_amount) }}</td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                        data-bs-toggle="modal" data-bs-target="#reportLocationModal{{ loop.index }}"
+                                        aria-label="View tools and movement details for {{ data.label }}">
+                                    <i class="fas fa-eye me-1" aria-hidden="true"></i>View
+                                </button>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="7" class="text-center text-muted">No data</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# Expanded location report: the summary table above stays one line per
+   site/customer; all tool lines and their potentially long chains live here. #}
+{% for sid, data in site_breakdown.items() %}
+<div class="modal fade tool-report-location-modal" id="reportLocationModal{{ loop.index }}" tabindex="-1"
+     aria-labelledby="reportLocationModalLabel{{ loop.index }}" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content hdc-modal">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-1" id="reportLocationModalLabel{{ loop.index }}">
+                        <i class="fas {% if data.location_type=='site' %}fa-building{% else %}fa-user-tag{% endif %} me-2"></i>{{ data.label }}
+                    </h5>
+                    {% if data.client %}<small class="text-muted">Client: {{ data.client }}</small>{% endif %}
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 mb-3 text-center">
+                    <div class="col-6 col-md"><div class="border rounded-3 p-2"><small class="text-muted d-block">Rentals</small><strong>{{ data.count }}</strong></div></div>
+                    <div class="col-6 col-md"><div class="border rounded-3 p-2"><small class="text-muted d-block">Tool Types</small><strong>{{ data.tool_count }}</strong></div></div>
+                    <div class="col-6 col-md"><div class="border rounded-3 p-2"><small class="text-muted d-block">Rented Qty</small><strong>{{ "%.0f"|format(data.rented) }}</strong></div></div>
+                    <div class="col-6 col-md"><div class="border rounded-3 p-2"><small class="text-muted d-block">Pending Tools</small><strong>{{ "%.0f"|format(data.pending_tools) }}</strong></div></div>
+                    <div class="col-6 col-md"><div class="border rounded-3 p-2"><small class="text-muted d-block">Pending Amount</small><strong>{{ "{:,.0f}".format(data.pending_amount) }}</strong></div></div>
+                </div>
+
+                <h6 class="small text-uppercase text-muted fw-bold"><i class="fas fa-tools me-1"></i>Tool Totals at This Site / Client</h6>
+                <div class="table-responsive mb-4">
+                    <table class="table hdc-table table-sm mb-0 tool-report-detail-table">
+                        <thead><tr><th>Tool</th><th>Rental Count</th><th>Rented</th><th>Returned</th><th>Pending</th><th>Amount</th></tr></thead>
+                        <tbody>
+                        {% for tool_row in data.tools %}
+                            <tr>
+                                <td>
+                                    {% if tool_row.tool %}<a href="{{ url_for('hdc_tool_rental_tool_position', tool_id=tool_row.tool.id) }}" class="fw-bold text-decoration-none">{{ tool_row.tool.name }}</a>
+                                    {% else %}<strong>Tool</strong>{% endif %}
+                                    <small class="d-block text-muted">{{ tool_row.tool.tool_code if tool_row.tool else '' }}</small>
+                                </td>
+                                <td class="text-center">{{ tool_row.rental_count }}</td>
+                                <td class="text-center">{{ "%.0f"|format(tool_row.rented) }}</td>
+                                <td class="text-center">{{ "%.0f"|format(tool_row.returned) }}</td>
+                                <td class="text-center"><span class="badge {% if tool_row.pending>0 %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ "%.0f"|format(tool_row.pending) }}</span></td>
+                                <td class="text-end">{{ "{:,.0f}".format(tool_row.amount) }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="6" class="text-center text-muted">No tool details in this filter.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <h6 class="small text-uppercase text-muted fw-bold"><i class="fas fa-route me-1"></i>Rentals and Full Movement Paths</h6>
+                {% for rental_detail in data.rentals %}
+                    {% set r = rental_detail.rental %}
+                    <section class="tool-report-rental-detail">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                            <div>
+                                <a class="badge bg-secondary text-decoration-none" href="{{ url_for('hdc_tool_rental_detail', rental_id=r.id) }}">{{ r.rental_code }}</a>
+                                <span class="small text-muted ms-1">{{ r.rental_date }}</span>
+                                <span class="badge {% if r.status=='overdue' %}bg-danger{% elif r.status=='active' %}bg-primary{% elif r.status=='partially_returned' %}bg-warning text-dark{% else %}bg-success{% endif %} ms-1">{{ r.status }}</span>
+                            </div>
+                            <a href="{{ url_for('hdc_tool_rental_detail', rental_id=r.id) }}" class="btn btn-sm btn-outline-secondary">Open rental</a>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table hdc-table table-sm mb-2 tool-report-detail-table">
+                                <thead><tr><th>Tool</th><th>Rented</th><th>Returned</th><th>Pending</th></tr></thead>
+                                <tbody>
+                                {% for item in rental_detail['items'] %}
+                                    <tr>
+                                        <td>{{ item.tool.name if item.tool else item.tool_id }} <small class="text-muted">{{ item.tool.tool_code if item.tool else '' }}</small></td>
+                                        <td>{{ "%.0f"|format(item.qty_rented or 0) }}</td>
+                                        <td>{{ "%.0f"|format(item.qty_returned or 0) }}</td>
+                                        <td>{{ "%.0f"|format(item.qty_pending or 0) }}</td>
+                                    </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="tool-report-chain" aria-label="Full movement chain">
+                            {% for label in rental_detail.tracking_chain %}
+                                <span class="tool-report-chain-step {% if loop.last %}current{% endif %}">{{ label }}</span>
+                                {% if not loop.last %}<span class="tool-report-chain-arrow" aria-hidden="true">›</span>{% endif %}
+                            {% else %}
+                                <span class="text-muted">No movement history recorded.</span>
+                            {% endfor %}
+                        </div>
+                    </section>
+                {% else %}
+                    <p class="text-muted mb-0">No rentals in this report.</p>
+                {% endfor %}
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

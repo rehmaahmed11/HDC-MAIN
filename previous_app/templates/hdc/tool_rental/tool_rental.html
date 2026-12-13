@@ -1,0 +1,239 @@
+{% extends "shared/base.html" %}
+{% block title %}Tool Rentals{% endblock %}
+{% block page_heading %}Tool Rentals{% endblock %}
+
+{# The Rentals hub is deliberately a simple page: headline numbers, a short
+   search, and the rental list.  Creating a rental has its own tab (New Rental),
+   and the audit-style blocks — reconciliation
+   strip, detailed checks, advanced filters, movement chains — are not
+   repeated here; they live on the Tracking / Reports pages. #}
+{% block content %}
+{% set tools_active = 'rentals' %}
+{% from "shared/_combo_field.html" import combo_field %}
+{% include "tool_rental/_tools_nav.html" %}
+{% include "tool_rental/_scope_note.html" %}
+
+<style>
+.tool-rentals-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:4px 0 16px; }
+.tool-rentals-header h2 { margin:0; font-size:1.35rem; }
+.tool-rentals-subtitle { color:var(--text-muted, #64748b); margin-top:3px; }
+.tool-rental-row:hover { background:var(--card-header-bg); }
+@media (max-width:575.98px) {
+  .tool-rentals-header { align-items:flex-start; }
+  }
+</style>
+
+<div class="tool-rentals-header">
+    <div>
+        <h2><i class="fas fa-file-contract me-2" aria-hidden="true"></i>Tool Rentals</h2>
+        <div class="tool-rentals-subtitle">Made rentals and what is still due. New rentals are created on the New Rental tab.</div>
+    </div>
+    {% if can_write_tools %}
+    <div class="text-end">
+        <div class="small text-muted mb-1">Choose an action</div>
+        <div class="d-flex gap-2 flex-wrap justify-content-end">
+            <a href="{{ url_for('hdc_tool_rental_new') }}" class="btn btn-success btn-sm">
+                <i class="fas fa-plus me-1" aria-hidden="true"></i>New rental
+            </a>
+            <a href="{{ url_for('hdc_tool_txn') }}" class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-arrow-right-arrow-left me-1" aria-hidden="true"></i>Return / transfer / maintenance
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-12 col-md-4">
+        <div class="kpi-card kpi-teal h-100">
+            <div class="kpi-icon"><i class="fas fa-file-contract" aria-hidden="true"></i></div>
+            <div class="kpi-value">{{ kpis.active_rentals }}</div>
+            <div class="kpi-label">Rentals in progress</div>
+            <div class="small mt-1">{{ kpis.overdue_rentals }} overdue</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="kpi-card kpi-orange h-100">
+            <div class="kpi-icon"><i class="fas fa-tools" aria-hidden="true"></i></div>
+            <div class="kpi-value">{{ "%.0f"|format(kpis.pending_tools) }}</div>
+            <div class="kpi-label">Tools still out</div>
+            <div class="small mt-1">Waiting to be returned</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="kpi-card kpi-red h-100">
+            <div class="kpi-icon"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></div>
+            <div class="kpi-value small">{{ "{:,.0f}".format(kpis.pending_amount) }}</div>
+            <div class="kpi-label">Rent still due (PKR)</div>
+            <div class="small mt-1">Amount left to collect</div>
+        </div>
+    </div>
+</div>
+
+{% if kpis.overdue_rentals %}
+<div class="alert alert-warning py-2 mb-3">
+    <strong><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>Needs attention</strong>
+    <ul class="mb-0 mt-1">
+        <li>{{ kpis.overdue_rentals }} rental{{ '' if kpis.overdue_rentals == 1 else 's' }} overdue — <a href="{{ url_for('hdc_tool_rental', status='overdue') }}">view overdue rentals</a>.</li>
+    </ul>
+</div>
+{% endif %}
+
+<div class="card hdc-card mb-3">
+    <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fas fa-magnifying-glass me-2" aria-hidden="true"></i>Find a rental</span>
+        <span class="small text-muted">{{ rentals|length }} matching rental{{ '' if rentals|length == 1 else 's' }}</span>
+    </div>
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('hdc_tool_rental') }}" class="row g-2 align-items-end" id="rentalFilterForm">
+            <div class="col-md-5">
+                {{ combo_field('q', 'rentalSearch', known_customers,
+                   label='Search by rental code or customer',
+                   value=filters.search_text or '',
+                   placeholder='Search a customer or type a rental code…',
+                   max_items=60) }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Show</label>
+                <select name="status" class="form-select">
+                    <option value="">All rentals</option>
+                    <option value="active" {% if filters.status=='active' %}selected{% endif %}>In use</option>
+                    <option value="partially_returned" {% if filters.status=='partially_returned' %}selected{% endif %}>Partly returned</option>
+                    <option value="overdue" {% if filters.status=='overdue' %}selected{% endif %}>Overdue</option>
+                    <option value="returned" {% if filters.status=='returned' %}selected{% endif %}>Returned</option>
+                    <option value="closed" {% if filters.status=='closed' %}selected{% endif %}>Closed</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Tools went</label>
+                <select name="outcome" class="form-select">
+                    <option value="">Anywhere</option>
+                    <option value="returned_to_store" {% if filters.outcome=='returned_to_store' %}selected{% endif %}>Returned to store</option>
+                    <option value="transferred" {% if filters.outcome=='transferred' %}selected{% endif %}>Transferred to next site / customer</option>
+                </select>
+            </div>
+            <div class="col-12 d-flex gap-2">
+                <button type="submit" class="btn btn-success"><i class="fas fa-search me-1" aria-hidden="true"></i>Search</button>
+                <a href="{{ url_for('hdc_tool_rental') }}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card hdc-card" id="rentalList">
+    <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span><i class="fas fa-list me-2" aria-hidden="true"></i>Rentals</span>
+        <span class="small text-muted">Open a rental to see its details.</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Rental</th>
+                    <th>Site or customer</th>
+                    <th>Tools</th>
+                    <th>Rent still due</th>
+                    <th>Tools to return</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in rentals %}
+                <tr {{ r|hdc_row_attrs }} class="tool-rental-row">
+                    <td>
+                        <a href="{{ url_for('hdc_tool_rental_detail', rental_id=r.id) }}" class="fw-semibold">{{ r.rental_code }}</a>
+                        <div class="small text-muted">{{ r.rental_date }}{% if r.expected_return_date %} · Return by {{ r.expected_return_date }}{% endif %}</div>
+                    </td>
+                    <td>
+                        {% if r.renter_type=='internal' %}
+                            <strong>{{ r.project.name if r.project else 'Our site' }}</strong>
+                            {% if r.stage %}<div class="small text-muted">{{ r.stage.name }}</div>{% endif %}
+                        {% else %}
+                            <strong>{{ r.customer_name or 'Outside customer' }}</strong>
+                            {% if r.customer_phone %}<div class="small text-muted">{{ r.customer_phone }}</div>{% endif %}
+                        {% endif %}
+                        {% set oc = outcomes.get(r.id) if outcomes else none %}
+                        {% if oc and oc.prev %}
+                            <div class="small text-muted mt-1 rental-from-prev">
+                                <i class="fas fa-sign-in-alt me-1" aria-hidden="true"></i>From
+                                {% for p in oc.prev %}{% if p.rental_code %}<a href="{{ url_for('hdc_tool_rental_detail', rental_id=p.rental_id) }}">{{ p.label }}</a> ({{ p.rental_code }}){% else %}{{ p.label }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ "%.0f"|format(r.total_rented_qty or 0) }} rented</strong>
+                        {% for it in r.items[:2] %}
+                            <div class="small text-muted">{{ it.tool.name if it.tool else 'Tool' }} × {{ "%.0f"|format(it.qty_rented or 0) }}</div>
+                        {% endfor %}
+                        {% if r.items|length > 2 %}<div class="small text-muted">+{{ r.items|length-2 }} more item{{ '' if r.items|length-2 == 1 else 's' }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {% if r.billing_type=='no_charge' %}
+                            <span class="badge bg-secondary">No charge</span>
+                        {% elif r.total_pending_amount > 0 %}
+                            <strong class="text-danger">{{ "{:,.0f}".format(r.total_pending_amount) }} PKR</strong>
+                        {% else %}
+                            <span class="badge bg-success">Paid</span>
+                        {% endif %}
+                    </td>
+                    <td class="rental-outcome">
+                        {% set oc = outcomes.get(r.id) if outcomes else none %}
+                        {% if r.total_pending_tools > 0 %}
+                            <span class="badge bg-warning text-dark">{{ "%.0f"|format(r.total_pending_tools) }} still out</span>
+                        {% elif oc and oc.transferred_out > 0 and oc.returned_to_store <= 0 %}
+                            <span class="badge bg-info text-dark">All transferred</span>
+                        {% elif oc and oc.transferred_out > 0 %}
+                            <span class="badge bg-success">All back / moved on</span>
+                        {% else %}
+                            <span class="badge bg-success">All returned</span>
+                        {% endif %}
+                        {% if oc %}
+                            {% if oc.returned_to_store > 0 %}
+                                <div class="small text-success mt-1 rental-returned-store">
+                                    <i class="fas fa-warehouse me-1" aria-hidden="true"></i>{{ "%.0f"|format(oc.returned_to_store) }} returned to store{% if oc.last_return_date %} · {{ oc.last_return_date }}{% endif %}
+                                </div>
+                            {% endif %}
+                            {% for n in oc.next %}
+                                <div class="small text-info mt-1 rental-transferred-next">
+                                    <i class="fas fa-arrow-right me-1" aria-hidden="true"></i>{{ "%.0f"|format(n.qty) }} transferred to
+                                    {% if n.rental_code %}<a href="{{ url_for('hdc_tool_rental_detail', rental_id=n.rental_id) }}">{{ n.label }}</a> ({{ n.rental_code }}){% else %}{{ n.label }}{% endif %}
+                                    {% if n.date %} · {{ n.date }}{% endif %}
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if r.status=='overdue' %}<span class="badge bg-danger">Overdue</span>
+                        {% elif r.status=='partially_returned' %}<span class="badge bg-warning text-dark">Partly returned</span>
+                        {% elif r.status=='closed' %}<span class="badge bg-success">Closed</span>
+                        {% elif r.status=='returned' %}
+                            {% set oc = outcomes.get(r.id) if outcomes else none %}
+                            {% if oc and oc.transferred_out > 0 and oc.returned_to_store <= 0 %}<span class="badge bg-info text-dark">Transferred</span>
+                            {% elif oc and oc.transferred_out > 0 %}<span class="badge bg-secondary">Returned + transferred</span>
+                            {% else %}<span class="badge bg-secondary">Returned to store</span>{% endif %}
+                        {% else %}<span class="badge bg-primary">In use</span>{% endif %}
+                        {% if r.payment_status=='partial' %}<div class="mt-1"><span class="badge bg-warning text-dark">Partly paid</span></div>
+                        {% elif r.payment_status=='credit' %}<div class="mt-1"><span class="badge bg-danger">On credit</span></div>
+                        {% elif r.payment_status=='paid' %}<div class="mt-1"><span class="badge bg-success">Paid</span></div>
+                        {% elif r.payment_status=='no_charge' %}<div class="mt-1"><span class="badge bg-secondary">No charge</span></div>{% endif %}
+                    </td>
+                    <td class="text-nowrap">
+                        {% if not r.is_void %}
+                        <a href="{{ url_for('hdc_tool_rental_edit', rental_id=r.id) }}" class="btn btn-sm btn-outline-secondary" aria-label="Edit rental {{ r.rental_code }}" title="Edit on the same form that created it"><i class="fas fa-pen"></i></a>
+                        {% endif %}
+                        <a href="{{ url_for('hdc_tool_rental_detail', rental_id=r.id) }}" class="btn btn-sm btn-outline-primary" aria-label="Open rental {{ r.rental_code }}">Open</a>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">
+                    No rentals match this search. {% if filters.search_text or filters.status %}<a href="{{ url_for('hdc_tool_rental') }}">Clear the search</a>.{% else %}No rentals have been made yet.{% endif %}
+                </td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'shared/_pagination.html' %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,473 @@
+{% extends "shared/base.html" %}
+{% block title %}Purchase Orders{% endblock %}
+{% block page_heading %}Purchase Orders{% endblock %}
+
+{% block content %}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('purchase', 'purchases') }}
+<!-- Top bar -->
+<div class="d-flex flex-wrap gap-2 align-items-center mt-1 mb-3">
+    <a href="{{ url_for('hdc_purchase_v2_page') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Back
+    </a>
+    <span class="badge bg-secondary">{{ pg_total_items }} rows</span>
+    <span class="badge bg-success">Rs {{ "{:,.0f}".format(total or 0) }} total</span>
+    <span class="badge bg-info text-dark">Qty Delivered = Delivered to Projects (All)</span>
+    <div class="ms-auto">
+        <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+            <select name="category_id" class="form-select form-select-sm" style="min-width:170px" title="Item category">
+                <option value="">All Categories</option>
+                {% for c in category_options %}
+                <option value="{{ c.id }}" {% if selected_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+                <option value="{{ uncategorized_id }}" {% if selected_category_id == uncategorized_id %}selected{% endif %}>Uncategorized</option>
+            </select>
+            <select name="supplier_id" class="form-select form-select-sm" style="min-width:170px" title="Supplier">
+                <option value="">All Suppliers</option>
+                {% for s in suppliers %}
+                <option value="{{ s.id }}" {% if selected_supplier_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
+            <input type="number" name="po_number" class="form-control form-control-sm" style="width:110px"
+                   placeholder="PO #" title="PO number" min="1" value="{{ filter_po_number or '' }}">
+            <select name="material_id" class="form-select form-select-sm" style="min-width:160px" title="Material">
+                <option value="">All Materials</option>
+                {% for m in materials %}
+                <option value="{{ m.id }}" {% if selected_material_id == m.id %}selected{% endif %}>{{ m.name }} ({{ m.unit or '' }})</option>
+                {% endfor %}
+            </select>
+            <div class="input-group input-group-sm" style="width:auto">
+                <input type="date" name="date_from" class="form-control" value="{{ filter_date_from }}" title="From date">
+                <span class="input-group-text">to</span>
+                <input type="date" name="date_to" class="form-control" value="{{ filter_date_to }}" title="To date">
+            </div>
+            <button type="submit" class="btn btn-sm btn-mint"><i class="fas fa-filter me-1"></i>Filter</button>
+            {% if selected_supplier_id or filter_po_number or selected_material_id or selected_category_id != '' or filter_date_from or filter_date_to %}
+            <a href="{{ url_for('hdc_purchase_v2_purchases') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+            {% endif %}
+            <a href="{{ url_for('hdc_purchase_v2_purchases') }}" class="btn btn-sm btn-outline-dark" title="All categories">All Categories</a>
+        </form>
+    </div>
+</div>
+
+{% if category_totals %}
+<div class="card hdc-card mb-3">
+    <div class="card-body py-2 d-flex flex-wrap gap-2 align-items-center">
+        <span class="small text-muted me-1"><i class="fas fa-layer-group me-1"></i>By category (filtered rows):</span>
+        <a href="{{ url_for('hdc_purchase_v2_purchases', supplier_id=selected_supplier_id or '', po_number=filter_po_number,
+                            material_id=selected_material_id or '', date_from=filter_date_from, date_to=filter_date_to) }}"
+           class="btn btn-sm {% if selected_category_id == '' %}btn-dark{% else %}btn-outline-dark{% endif %}">
+            All Categories <span class="badge bg-light text-dark ms-1">Rs {{ "{:,.0f}".format(total or 0) }}</span>
+        </a>
+        {% for c in category_totals %}
+        <a href="{{ url_for('hdc_purchase_v2_purchases', category_id=c.category_id, supplier_id=selected_supplier_id or '',
+                            po_number=filter_po_number, material_id=selected_material_id or '',
+                            date_from=filter_date_from, date_to=filter_date_to) }}"
+           class="btn btn-sm {% if selected_category_id != '' and selected_category_id == c.category_id %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+           title="{{ c.rows }} line(s) · {{ '{:,.2f}'.format(c.quantity or 0) }} qty">
+            {% if c.category_id == uncategorized_id %}<i class="fas fa-triangle-exclamation me-1 text-warning"></i>{% endif %}
+            {{ c.category_name }}
+            <span class="badge bg-light text-dark ms-1">Rs {{ "{:,.0f}".format(c.value or 0) }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Add Purchase Form -->
+<div class="card hdc-card hdc-entry-drawer mb-4" data-hdc-entry-drawer="purchase-orders">
+    <div class="card-header hdc-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <span><i class="fas fa-plus me-2"></i>New Purchase</span>
+            <span class="small text-muted d-none d-md-inline">Add one or several materials in a single purchase</span>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+            <a href="#purchaseOrdersRegister" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Jump to Purchase Orders table">
+                <i class="fas fa-arrow-down me-1"></i>Register
+            </a>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-hdc-entry-pin title="Keep form open while filtering" aria-label="Keep form open while filtering" aria-pressed="false">
+                <i class="fas fa-thumbtack"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-hdc-entry-toggle aria-expanded="true" aria-label="Toggle entry form">
+                <i class="fas fa-chevron-up me-1"></i><span data-hdc-entry-toggle-label>Hide form</span>
+            </button>
+        </div>
+    </div>
+    <div class="card-body" data-hdc-entry-body>
+        {# data-hdc-dialog: core/dialog.js validates this form before it posts and
+           reports the outcome afterwards. The item-row fields carry
+           data-hdc-dialog-skip because a row left blank on purpose is not an
+           error — the page rule below decides what a complete item is. #}
+        <form method="POST" id="purchaseV2Form" data-hdc-dialog>
+            <div class="row g-2 mb-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Supplier <span class="text-danger">*</span></label>
+                    <select name="supplier_id" class="form-select" required>
+                        <option value="">Select supplier</option>
+                        {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-semibold">Date</label>
+                    <input type="date" name="date" class="form-control" value="{{ today }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-semibold">Payment</label>
+                    <select name="payment_status" class="form-select">
+                        <option value="unpaid">Unpaid</option><option value="paid">Paid</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Challan / Ref</label>
+                    <input type="text" name="challan_no" class="form-control" placeholder="Bill / Challan # (optional)">
+                </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-list-ul me-2 text-success"></i>Items</h6>
+                <button type="button" class="btn btn-sm btn-outline-success" id="addPurchaseItem">
+                    <i class="fas fa-plus me-1"></i>Add item
+                </button>
+            </div>
+            <div id="purchaseItems" class="vstack gap-2">
+                <div class="purchase-item row g-2 align-items-end border rounded p-2 bg-light">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Material <span class="text-danger">*</span></label>
+                        <select name="material_id[]" class="form-select item-material" required data-hdc-dialog-skip="true">
+                            <option value="">Select material</option>
+                            {% for m in materials %}<option value="{{ m.id }}" data-category-id="{{ m.category_id or '' }}">{{ m.name }} ({{ m.unit or '' }})</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Item Category</label>
+                        <select name="category_id[]" class="form-select item-category"
+                                title="Follows the item's own category; change it to override on this line only">
+                            <option value="">Item's category</option>
+                            {% for c in category_options_all %}
+                            <option value="{{ c.id }}" {% if c.status != 'active' %}data-retired="1"{% endif %}>{{ c.name }}{% if c.status != 'active' %} (retired){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-5 col-md-1"><label class="form-label small fw-semibold">Qty *</label><input type="number" step="0.01" min="0.01" name="quantity[]" class="form-control item-qty" required data-hdc-dialog-skip="true"></div>
+                    <div class="col-5 col-md-2"><label class="form-label small fw-semibold">Rate / Unit *</label><input type="number" step="0.01" min="0.01" name="unit_price[]" class="form-control item-rate" required data-hdc-dialog-skip="true"></div>
+                    <div class="col-6 col-md-1"><label class="form-label small fw-semibold">Line total</label><input type="text" class="form-control item-total bg-white" readonly tabindex="-1"></div>
+                    <div class="col-6 col-md-1"><button type="button" class="btn btn-outline-danger remove-purchase-item w-100" title="Remove this item" aria-label="Remove this item"><i class="fas fa-trash"></i></button></div>
+                    <div class="col-12"><input type="text" name="notes[]" class="form-control form-control-sm" placeholder="Item notes (optional)"></div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
+                <div class="small text-muted"><i class="fas fa-circle-info me-1"></i>Each item becomes its own purchase order and ledger entry.</div>
+                <div class="d-flex align-items-center gap-3"><span class="fw-semibold">Grand total: <span id="purchaseGrandTotal">Rs 0</span></span><button class="btn btn-mint" type="submit"><i class="fas fa-save me-1"></i>Save purchase</button></div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Purchases Table -->
+<div class="card hdc-card" id="purchaseOrdersRegister">
+    <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+        <span><i class="fas fa-list me-2"></i>All Purchase Orders</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Date</th>
+                    <th>Recorded</th>
+                    <th>Supplier</th>
+                    <th>Material</th>
+                    <th>Item Category</th>
+                    <th class="text-end">Qty Ordered</th>
+                    <th class="text-end">Qty Delivered</th>
+                    <th style="min-width:120px"></th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Total</th>
+                    <th>Status</th>
+                    <th>Challan</th>
+                    <th>Notes</th>
+                    <th style="width:100px">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                {% set delivered = (delivered_map.get(r.id) if delivered_map else 0) or 0 %}
+                {% set pct = [((delivered / r.quantity * 100)|int), 100]|min if r.quantity else 0 %}
+                <tr {{ r|hdc_row_attrs }}>
+                    <td class="text-muted small">#{{ r.id }}</td>
+                    <td class="small">{{ r.date or (r.created_at.strftime('%Y-%m-%d') if r.created_at else '-') }}</td>
+                    <td class="small text-muted" title="Entry created at">{{ r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at else '-' }}</td>
+                    <td><span class="fw-semibold">{{ r.supplier.name if r.supplier else '-' }}</span></td>
+                    <td>{{ r.material.name if r.material else '-' }} <small class="text-muted">({{ r.material.unit if r.material else '' }})</small></td>
+                    <td>
+                        {% set row_category = (r.category.name if r.category else (r.material.category.name if r.material and r.material.category else 'Uncategorized')) %}
+                        <span class="badge {% if r.category or (r.material and r.material.category) %}bg-dark{% else %}bg-warning text-dark{% endif %}">
+                            {{ row_category }}
+                        </span>
+                        {% if r.material and r.material.category and r.category and r.category_id != r.material.category_id %}
+                        <div class="small text-muted" title="Overridden on this line; the item's own category is {{ r.material.category.name }}">
+                            item type: {{ r.material.category.name }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-semibold">{{ "{:,.2f}".format(r.quantity or 0) }}</td>
+                    <td class="text-end">{{ "{:,.2f}".format(delivered) }}</td>
+                    <td style="min-width:110px">
+                        <div class="progress" style="height:6px;" title="{{ pct }}% delivered">
+                            <div class="progress-bar {% if pct >= 100 %}bg-success{% elif pct > 0 %}bg-warning{% else %}bg-secondary{% endif %}"
+                                 style="width:{{ pct }}%"></div>
+                        </div>
+                        <div class="small text-muted mt-1">{{ pct }}% delivered</div>
+                    </td>
+                    <td class="text-end">{{ "{:,.0f}".format(r.unit_price or 0) }}</td>
+                    <td class="text-end fw-semibold">Rs {{ "{:,.0f}".format(r.total_amount or 0) }}</td>
+                    <td>
+                        <span class="badge {% if (r.payment_status or 'unpaid') == 'paid' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                            {{ (r.payment_status or 'unpaid')|title }}
+                        </span>
+                    </td>
+                    <td class="small text-muted">{{ r.challan_no or '-' }}</td>
+                    <td class="small text-muted">{{ r.notes or '' }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" title="Edit"
+                            onclick="openEditPurchaseModal({{ r.id }}, '{{ r.supplier_id }}', '{{ r.material_id }}',
+                                '{{ r.quantity }}', '{{ r.unit_price }}', '{{ r.payment_status or 'unpaid' }}',
+                                '{{ r.date or '' }}', '{{ (r.challan_no or '')|replace("'","") }}', '{{ (r.notes or '')|replace("'","") }}',
+                                '{{ r.category_id or '' }}')" aria-label="Edit">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <form method="POST" action="{{ url_for('hdc_purchase_v2_purchase_delete', purchase_id=r.id) }}"
+                              class="d-inline" data-hdc-confirm="Delete purchase #{{ r.id }}? This cannot be undone.">
+                            <button class="btn btn-sm btn-outline-danger" type="submit" title="Delete" aria-label="Delete"><i class="fas fa-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="15" class="text-center text-muted py-4">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block opacity-30"></i>No purchase orders found.
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'shared/_pagination.html' %}
+</div>
+
+<!-- Edit Purchase Modal -->
+<div class="modal fade" id="editPurchaseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header hdc-card-header">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Purchase Order</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" id="editPurchaseForm" data-hdc-dialog>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Supplier <span class="text-danger">*</span></label>
+                            <select name="supplier_id" id="editSupplier" class="form-select" required>
+                                {% for s in suppliers %}
+                                <option value="{{ s.id }}">{{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Material <span class="text-danger">*</span></label>
+                            <select name="material_id" id="editMaterial" class="form-select" required>
+                                {% for m in materials %}
+                                <option value="{{ m.id }}">{{ m.name }} ({{ m.unit or '' }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Quantity <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" name="quantity" id="editQty" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Rate / Unit <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" name="unit_price" id="editRate" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Total (auto)</label>
+                            <input type="text" id="editTotal" class="form-control bg-light" readonly tabindex="-1">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Payment Status</label>
+                            <select name="payment_status" id="editPayStatus" class="form-select">
+                                <option value="unpaid">Unpaid</option>
+                                <option value="paid">Paid</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label fw-semibold">Item Category</label>
+                            <select name="category_id" id="editCategory" class="form-select">
+                                <option value="">Item's category</option>
+                                <option value="0">Clear (leave as item's)</option>
+                                {% for c in category_options_all %}
+                                <option value="{{ c.id }}" {% if c.status != 'active' %}data-retired="1"{% endif %}>{{ c.name }}{% if c.status != 'active' %} (retired){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Date</label>
+                            <input type="date" name="date" id="editDate" class="form-control">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Challan / Ref</label>
+                            <input type="text" name="challan_no" id="editChallan" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Notes</label>
+                            <input type="text" name="notes" id="editNotes" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-mint"><i class="fas fa-save me-1"></i>Update Purchase</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var items = document.getElementById('purchaseItems');
+    var add = document.getElementById('addPurchaseItem');
+    var grand = document.getElementById('purchaseGrandTotal');
+    if (!items) return;
+
+    function update() {
+        var total = 0;
+        var rows = items.querySelectorAll('.purchase-item');
+        rows.forEach(function (row) {
+            var q = parseFloat(row.querySelector('.item-qty').value) || 0;
+            var r = parseFloat(row.querySelector('.item-rate').value) || 0;
+            var line = q * r;
+            row.querySelector('.item-total').value = line.toLocaleString('en-PK', {maximumFractionDigits: 0});
+            total += line;
+        });
+        grand.textContent = 'Rs ' + total.toLocaleString('en-PK', {maximumFractionDigits: 0});
+        rows.forEach(function (row) {
+            row.querySelector('.remove-purchase-item').disabled = rows.length === 1;
+        });
+    }
+    // The item's own category is what a line starts from: pick the material
+    // and the category dropdown follows it.  Changing the dropdown afterwards
+    // overrides it for that line only (the server stores it on the line).
+    function followCategory(row) {
+        var material = row.querySelector('.item-material');
+        var category = row.querySelector('.item-category');
+        if (!material || !category) return;
+        var option = material.options[material.selectedIndex];
+        if (!option) return;
+        category.value = option.getAttribute('data-category-id') || '';
+    }
+    function bind(row) {
+        row.querySelectorAll('.item-qty, .item-rate').forEach(function (input) { input.addEventListener('input', update); });
+        var material = row.querySelector('.item-material');
+        if (material) {
+            material.addEventListener('change', function () { followCategory(row); });
+            if (material.value) followCategory(row);
+        }
+        row.querySelector('.remove-purchase-item').addEventListener('click', function () { row.remove(); update(); });
+    }
+    items.querySelectorAll('.purchase-item').forEach(bind);
+    add.addEventListener('click', function () {
+        var row = items.querySelector('.purchase-item').cloneNode(true);
+        row.querySelectorAll('select').forEach(function (select) { select.selectedIndex = 0; });
+        row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+        items.appendChild(row);
+        bind(row);
+        update();
+        var material = row.querySelector('.item-material');
+        (material || row.querySelector('select')).focus();
+    });
+    update();
+
+    // ── what the dialogue box refuses before the form posts ────────────────
+    // One line per material is the rule the server enforces too
+    // (_has_recent_duplicate), so saying it here saves the round-trip and the
+    // rollback that comes with it.
+    if (window.hdcDialog) {
+        hdcDialog.beforeSave('purchaseV2Form', function (form) {
+            var problems = [];
+            var rows = items.querySelectorAll('.purchase-item');
+            var complete = 0;
+            var picked = {};
+            rows.forEach(function (row, index) {
+                var sel = row.querySelector('select');
+                var qty = row.querySelector('.item-qty');
+                var rate = row.querySelector('.item-rate');
+                var hasMaterial = !!sel.value;
+                var hasQty = qty.value.trim() !== '';
+                var hasRate = rate.value.trim() !== '';
+                // A blank row is an abandoned "Add item", not a mistake.
+                if (!hasMaterial && !hasQty && !hasRate) return;
+                if (!hasMaterial || !hasQty || !hasRate) {
+                    var missing = [];
+                    if (!hasMaterial) missing.push('material');
+                    if (!hasQty) missing.push('quantity');
+                    if (!hasRate) missing.push('rate');
+                    problems.push({
+                        message: 'Item ' + (index + 1) + ' is missing its ' + missing.join(' and ') + '.',
+                        focus: !hasMaterial ? sel : (!hasQty ? qty : rate)
+                    });
+                    return;
+                }
+                if (parseFloat(qty.value) <= 0 || parseFloat(rate.value) <= 0) {
+                    problems.push({ message: 'Item ' + (index + 1) + ': quantity and rate must both be greater than 0.', focus: qty });
+                    return;
+                }
+                if (picked[sel.value]) {
+                    problems.push({ message: 'Item ' + (index + 1) + ' repeats the material chosen on item ' + picked[sel.value] + '. Put both quantities on one line.', focus: sel });
+                    return;
+                }
+                picked[sel.value] = index + 1;
+                complete += 1;
+            });
+            if (!complete && !problems.length) {
+                problems.push({ message: 'Add at least one item with a material, a quantity and a rate.', focus: items.querySelector('.purchase-item select') });
+            }
+            return problems;
+        });
+    }
+})();
+
+// Keep editing available for existing purchase rows.
+function openEditPurchaseModal(id, suppId, matId, qty, rate, payStatus, date, challan, notes, categoryId) {
+    var form = document.getElementById('editPurchaseForm');
+    form.action = '/hdc/purchase-v2/purchases/' + id + '/edit';
+    setSelectVal('editSupplier', suppId);
+    setSelectVal('editMaterial', matId);
+    setSelectVal('editCategory', categoryId || '');
+    document.getElementById('editQty').value = qty;
+    document.getElementById('editRate').value = rate;
+    setSelectVal('editPayStatus', payStatus);
+    document.getElementById('editDate').value = date;
+    document.getElementById('editChallan').value = challan;
+    document.getElementById('editNotes').value = notes;
+    var q = parseFloat(qty || '0') || 0, r = parseFloat(rate || '0') || 0;
+    var total = document.getElementById('editTotal');
+    total.value = (q * r).toLocaleString('en-PK', {maximumFractionDigits: 0});
+    function refreshEditTotal() {
+        var eq = parseFloat(document.getElementById('editQty').value) || 0;
+        var er = parseFloat(document.getElementById('editRate').value) || 0;
+        total.value = (eq * er).toLocaleString('en-PK', {maximumFractionDigits: 0});
+    }
+    document.getElementById('editQty').oninput = refreshEditTotal;
+    document.getElementById('editRate').oninput = refreshEditTotal;
+    new bootstrap.Modal(document.getElementById('editPurchaseModal')).show();
+}
+function setSelectVal(id, val) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    for (var i = 0; i < el.options.length; i++) {
+        if (el.options[i].value == val) { el.selectedIndex = i; break; }
+    }
+}
+</script>
+{% endblock %}

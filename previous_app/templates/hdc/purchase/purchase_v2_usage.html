@@ -1,0 +1,545 @@
+{% extends "shared/base.html" %}
+{% block title %}Material Usage{% endblock %}
+{% block page_heading %}Material Usage{% endblock %}
+
+{% block content %}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('purchase', 'usage') }}
+<div class="d-flex flex-wrap gap-2 align-items-center mt-1 mb-3">
+    <a href="{{ url_for('hdc_purchase_v2_page') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Back
+    </a>
+    <span class="badge bg-danger">{{ rows|length }} entries</span>
+    <span class="badge bg-info text-dark">Qty: {{ "{:,.2f}".format(total_qty or 0) }}</span>
+    <span class="badge bg-secondary">Cost: Rs {{ "{:,.0f}".format(total_cost or 0) }}</span>
+</div>
+
+<div class="row g-4 hdc-split-workspace">
+    <!-- Record Usage Form (left column) -->
+    <div class="col-lg-4">
+        <div class="card hdc-card hdc-entry-drawer mb-4" data-hdc-entry-drawer="purchase-usage">
+            <div class="card-header hdc-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="fas fa-tools me-2"></i>Record Usage</span>
+                <div class="d-flex align-items-center gap-1">
+                    <a href="#usageFilterForm" class="btn btn-sm btn-outline-secondary py-0 px-2 d-lg-none" title="Jump to Usage Log">
+                        <i class="fas fa-arrow-down me-1"></i>Log
+                    </a>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-hdc-entry-pin title="Keep form open while filtering" aria-label="Keep form open while filtering" aria-pressed="false">
+                        <i class="fas fa-thumbtack"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-hdc-entry-toggle aria-expanded="true" aria-label="Toggle entry form">
+                        <i class="fas fa-chevron-up me-1"></i><span data-hdc-entry-toggle-label>Hide form</span>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body" data-hdc-entry-body>
+                <form method="POST" id="usageV2Form" data-hdc-dialog>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Material <span class="text-danger">*</span></label>
+                        <select name="material_id" class="form-select" id="usageV2MaterialSelect" required>
+                            <option value="">Select material</option>
+                            {% for m in materials %}
+                            <option value="{{ m.id }}" data-available="{{ material_available_map.get(m.id, 0) if material_available_map else 0 }}">
+                                {{ m.name }} ({{ m.unit or '' }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text" id="usageV2AvailableText">Available: —</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
+                        <select name="project_id" class="form-select" id="usageV2ProjectSelect" required>
+                            <option value="">Select project</option>
+                            {% for p in projects %}
+                            <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Stage <span class="text-danger">*</span></label>
+                        <select name="stage_id" class="form-select" id="usageV2StageSelect" required>
+                            <option value="">Select stage</option>
+                            {% for s in stages %}
+                            <option value="{{ s.id }}" data-project="{{ s.project_id }}">{{ s.project.name }} &rarr; {{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Purchase Order <span class="text-danger">*</span></label>
+                        <select name="purchase_id" class="form-select" id="usageV2PurchaseSelect" required>
+                            <option value="">Select material and project first</option>
+                        </select>
+                        <div class="form-text" id="usageV2POText">PO details: —</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Quantity <span class="text-danger">*</span></label>
+                        <input type="number" min="0.01" step="0.01" name="quantity" id="usageV2QtyInput" class="form-control" required>
+                        <div class="form-text text-danger d-none" id="usageV2QtyError">Exceeds available stock.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Date</label>
+                        <input type="date" name="date" class="form-control" value="{{ today }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Notes</label>
+                        <input type="text" name="notes" class="form-control" placeholder="Optional notes">
+                    </div>
+                    <button type="submit" class="btn btn-mint w-100">
+                        <i class="fas fa-save me-1"></i>Record Usage
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Stock Summary -->
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header"><i class="fas fa-warehouse me-2"></i>Stock Summary</div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Material</th>
+                            <th class="text-end">Delivered</th>
+                            <th class="text-end">Used</th>
+                            <th class="text-end">Available</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in stock_rows %}
+                        <tr {{ r|hdc_row_attrs }}>
+                            <td class="small">{{ r.name }} <span class="text-muted">({{ r.unit or '' }})</span></td>
+                            <td class="text-end small">{{ "{:,.2f}".format(r.delivered_qty or 0) }}</td>
+                            <td class="text-end small">{{ "{:,.2f}".format(r.used_qty or 0) }}</td>
+                            <td class="text-end small fw-bold {% if (r.available_qty or 0) <= 0 %}text-danger{% else %}text-success{% endif %}">
+                                {{ "{:,.2f}".format(r.available_qty or 0) }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr {{ r|hdc_row_attrs }}><td colspan="4" class="text-center text-muted py-2">No data</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Usage Log Table (right column) -->
+    <div class="col-lg-8">
+        <div class="card hdc-card mb-3">
+            <div class="card-header hdc-card-header"><i class="fas fa-filter me-2"></i>Filter Usage Log</div>
+            <div class="card-body">
+                <form method="get" class="row g-2 align-items-end" id="usageFilterForm">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Item Category</label>
+                        <select name="category_id" class="form-select form-select-sm">
+                            <option value="">All Categories</option>
+                            {% for c in category_options %}
+                            <option value="{{ c.id }}" {% if selected_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                            {% endfor %}
+                            <option value="{{ uncategorized_id }}" {% if selected_category_id == uncategorized_id %}selected{% endif %}>Uncategorized</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">PO #</label>
+                        <input type="number" name="po_number" class="form-control form-control-sm"
+                               placeholder="e.g. 12" min="1" value="{{ filter_po_number or '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Material</label>
+                        <select name="material_id" class="form-select form-select-sm">
+                            <option value="">All Materials</option>
+                            {% for m in materials %}
+                            <option value="{{ m.id }}" {% if selected_material_id == m.id %}selected{% endif %}>{{ m.name }} ({{ m.unit or '' }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Date Range</label>
+                        <div class="input-group input-group-sm">
+                            <input type="date" name="date_from" class="form-control" value="{{ filter_date_from }}" title="From date">
+                            <span class="input-group-text">to</span>
+                            <input type="date" name="date_to" class="form-control" value="{{ filter_date_to }}" title="To date">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Site (Project)</label>
+                        <select name="project_id" id="usageFilterProject" class="form-select form-select-sm">
+                            <option value="">All Sites</option>
+                            {% for p in projects %}
+                            <option value="{{ p.id }}" {% if selected_project_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Stage</label>
+                        <select name="stage_id" id="usageFilterStage" class="form-select form-select-sm">
+                            <option value="">All Stages</option>
+                            {% for s in stages %}
+                            <option value="{{ s.id }}" data-project="{{ s.project_id }}" {% if selected_stage_id == s.id %}selected{% endif %}>
+                                {{ s.project.name if s.project else '' }} &rarr; {{ s.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Arrange by</label>
+                        <select name="sort" class="form-select form-select-sm">
+                            <option value="newest" {% if sort_mode == 'newest' %}selected{% endif %}>Newest entry first</option>
+                            <option value="oldest" {% if sort_mode == 'oldest' %}selected{% endif %}>Oldest entry first</option>
+                            <option value="po_asc" {% if sort_mode == 'po_asc' %}selected{% endif %}>PO # (low &rarr; high)</option>
+                            <option value="po_desc" {% if sort_mode == 'po_desc' %}selected{% endif %}>PO # (high &rarr; low)</option>
+                        </select>
+                    </div>
+                    <div class="col-12 d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-sm btn-mint"><i class="fas fa-filter me-1"></i>Filter</button>
+                        {# Same two one-tap buttons the Delivery register has:
+                           jump straight back to the whole log. #}
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="usageFilterAllSitesBtn"
+                                title="Show every site">
+                            <i class="fas fa-building me-1"></i>All Sites
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="usageFilterAllStagesBtn"
+                                title="Show every stage">
+                            <i class="fas fa-layer-group me-1"></i>All Stages
+                        </button>
+                        {% if filter_po_number or selected_material_id or selected_project_id or selected_stage_id or filter_date_from or filter_date_to %}
+                        <a href="{{ url_for('hdc_purchase_v2_usage_page', sort=sort_mode) }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="card hdc-card">
+            <div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-list me-2"></i>Usage Log</span>
+                <small class="text-muted">Newest entry first</small>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th><th>Date</th><th>Recorded</th><th>Material</th><th>Item Category</th><th>PO</th><th>Project</th><th>Stage</th>
+                            <th class="text-end">Qty</th><th class="text-end">Cost</th>
+                            <th>Notes</th><th style="width:90px">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rows %}
+                        <tr {{ r|hdc_row_attrs }}>
+                            <td class="text-muted small">#{{ r.id }}</td>
+                            <td class="small">{{ r.date or (r.created_at.strftime('%Y-%m-%d') if r.created_at else '-') }}</td>
+                            <td class="small text-muted" title="Entry created at">{{ r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at else '-' }}</td>
+                            <td>{{ r.material.name if r.material else '-' }}
+                                {% if r.material %}<small class="text-muted">({{ r.material.unit or '' }})</small>{% endif %}
+                            </td>
+                            <td>
+                                {% set row_category = (r.purchase.category.name if r.purchase and r.purchase.category
+                                                       else (r.material.category.name if (r.material and r.material.category) else 'Uncategorized')) %}
+                                <span class="badge {% if row_category == 'Uncategorized' %}bg-warning text-dark{% else %}bg-dark{% endif %}">
+                                    {{ row_category }}
+                                </span>
+                            </td>
+                            <td class="small">
+                                <span class="fw-semibold">{% if r.purchase_id %}PO #{{ r.purchase_id }}{% else %}-{% endif %}</span>
+                                {% if r.purchase and r.purchase.challan_no %}<div class="text-muted">Challan: {{ r.purchase.challan_no }}</div>{% endif %}
+                            </td>
+                            <td>{{ r.project.name if r.project else '-' }}</td>
+                            <td class="text-muted small">{{ r.stage.name if r.stage else '-' }}</td>
+                            <td class="text-end fw-semibold">{{ "{:,.2f}".format(r.quantity or 0) }}</td>
+                            <td class="text-end">Rs {{ "{:,.0f}".format(r.cost or 0) }}</td>
+                            <td class="text-muted small">{{ r.notes or '' }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary me-1" title="Edit"
+                                    onclick="openUsageEditModal({{ r.id }},
+                                        '{{ r.date or (r.created_at.strftime('%Y-%m-%d') if r.created_at else '') }}',
+                                        '{{ r.quantity }}',
+                                        '{{ r.project_id }}',
+                                        '{{ r.stage_id or '' }}',
+                                        '{{ (r.notes or '')|replace("'","") }}')" aria-label="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" title="Void"
+                                    onclick="openUsageVoidModal({{ r.id }})" aria-label="Void">
+                                    <i class="fas fa-ban"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr {{ r|hdc_row_attrs }}><td colspan="12" class="text-center text-muted py-4">
+                            <i class="fas fa-inbox fa-2x mb-2 d-block opacity-30"></i>No usage records yet.
+                        </td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Usage Modal -->
+<div class="modal fade" id="usageEditModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header hdc-card-header">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Usage Record</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" id="usageEditForm" data-hdc-dialog>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Date</label>
+                        <input type="date" name="date" id="usageEditDate" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Quantity <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" min="0.01" name="quantity" id="usageEditQty" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Project</label>
+                        <select name="project_id" id="usageEditProject" class="form-select">
+                            {% for p in projects %}
+                            <option value="{{ p.id }}">{{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Stage <span class="text-danger">*</span></label>
+                        <select name="stage_id" id="usageEditStage" class="form-select" required>
+                            <option value="">Select stage</option>
+                            {% for s in stages %}
+                            <option value="{{ s.id }}" data-project="{{ s.project_id }}">{{ s.project.name }} &rarr; {{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Notes</label>
+                        <input type="text" name="notes" id="usageEditNotes" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-mint"><i class="fas fa-save me-1"></i>Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Void Usage Modal -->
+<div class="modal fade" id="usageVoidModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="fas fa-ban me-2"></i>Void Usage Record</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" id="usageVoidForm" data-hdc-dialog>
+                <div class="modal-body">
+                    <p class="text-muted mb-3">This will void the usage entry and restore inventory.</p>
+                    <label class="form-label fw-semibold">Reason (optional)</label>
+                    <input type="text" name="void_reason" class="form-control" placeholder="Reason">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger"><i class="fas fa-ban me-1"></i>Void</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var matSel  = document.getElementById('usageV2MaterialSelect');
+    var projSel = document.getElementById('usageV2ProjectSelect');
+    var stageSel= document.getElementById('usageV2StageSelect');
+    var poSel   = document.getElementById('usageV2PurchaseSelect');
+    var qtyIn   = document.getElementById('usageV2QtyInput');
+    var avText  = document.getElementById('usageV2AvailableText');
+    var poText  = document.getElementById('usageV2POText');
+    var qtyErr  = document.getElementById('usageV2QtyError');
+    var poRows  = [];
+
+    function filterStages() {
+        if (!projSel || !stageSel) return;
+        var pid = projSel.value;
+        Array.from(stageSel.options).forEach(function (opt) {
+            if (!opt.value) return;
+            var ok = !pid || opt.getAttribute('data-project') === pid;
+            opt.style.display = ok ? '' : 'none';
+            if (!ok && opt.selected) stageSel.value = '';
+        });
+    }
+    function selectedPORemaining() {
+        if (!poSel) return 0;
+        var opt = poSel.options[poSel.selectedIndex];
+        return parseFloat((opt && opt.getAttribute('data-remaining')) || '0') || 0;
+    }
+    function renderAvail(v) {
+        var av = parseFloat(v || 0) || 0;
+        if (avText) avText.textContent = 'Available: ' + av.toLocaleString('en-PK', {maximumFractionDigits:2});
+        if (qtyIn && qtyErr) {
+            var q = parseFloat(qtyIn.value || '0') || 0;
+            var over = q > av;
+            qtyErr.classList.toggle('d-none', !over);
+            qtyIn.classList.toggle('is-invalid', over);
+        }
+    }
+
+    function renderPOHint() {
+        if (!poText || !poSel) return;
+        var opt = poSel.options[poSel.selectedIndex];
+        if (!opt || !opt.value) {
+            poText.textContent = 'PO details: —';
+            poText.className = 'form-text text-muted';
+            return;
+        }
+        var rem = parseFloat(opt.getAttribute('data-remaining') || '0') || 0;
+        var rate = parseFloat(opt.getAttribute('data-rate') || '0') || 0;
+        var unit = opt.getAttribute('data-unit') || '';
+        var challan = opt.getAttribute('data-challan') || '';
+        var txt = 'Rate: Rs ' + rate.toLocaleString('en-PK', {maximumFractionDigits: 2})
+            + ' | Remaining: ' + rem.toLocaleString('en-PK', {maximumFractionDigits: 2}) + (unit ? ' ' + unit : '');
+        if (challan) txt += ' | Challan: ' + challan;
+        poText.textContent = txt;
+        poText.className = rem > 0 ? 'form-text text-success' : 'form-text text-danger';
+    }
+
+    function rebuildPOOptions() {
+        if (!poSel) return;
+        poSel.innerHTML = '';
+        var first = document.createElement('option');
+        first.value = '';
+        first.textContent = poRows.length ? 'Select purchase order' : 'No purchase order stock in selected project';
+        poSel.appendChild(first);
+        poRows.forEach(function (p) {
+            var opt = document.createElement('option');
+            opt.value = String(p.id || '');
+            opt.setAttribute('data-remaining', String(p.remaining_qty || 0));
+            opt.setAttribute('data-rate', String(p.unit_price || 0));
+            opt.setAttribute('data-unit', p.unit || '');
+            opt.setAttribute('data-challan', p.challan_no || '');
+            var supplier = p.supplier || '-';
+            var rem = (parseFloat(p.remaining_qty || 0) || 0).toLocaleString('en-PK', {maximumFractionDigits:2});
+            var rate = (parseFloat(p.unit_price || 0) || 0).toLocaleString('en-PK', {maximumFractionDigits:2});
+            opt.textContent = 'PO #' + p.id + ' | ' + supplier + ' | Rate: ' + rate + ' | Rem: ' + rem + ' ' + (p.unit || '');
+            poSel.appendChild(opt);
+        });
+        if (poRows.length === 1) poSel.selectedIndex = 1;
+        renderPOHint();
+        renderAvail(selectedPORemaining());
+    }
+
+    function refreshPOs() {
+        var mid = matSel ? matSel.value : '';
+        var pid = projSel ? projSel.value : '';
+        var sid = stageSel ? stageSel.value : '';
+        if (!mid || !pid || !sid) {
+            poRows = [];
+            rebuildPOOptions();
+            if (poSel && poSel.options && poSel.options.length) {
+                poSel.options[0].text = 'Select material, project, and stage first';
+            }
+            if (poText) {
+                poText.textContent = 'PO details: select a stage to load stage-locked stock.';
+                poText.className = 'form-text text-muted';
+            }
+            return;
+        }
+        fetch('/api/v2/purchase/usage-po-options?material_id=' + encodeURIComponent(mid)
+            + '&project_id=' + encodeURIComponent(pid)
+            + '&stage_id=' + encodeURIComponent(sid),
+            {credentials:'same-origin'})
+            .then(function(r){ return r.ok ? r.json() : null; })
+            .then(function(d){
+                poRows = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+                rebuildPOOptions();
+            })
+            .catch(function(){
+                poRows = [];
+                rebuildPOOptions();
+            });
+    }
+    if (projSel)  projSel.addEventListener('change',  function(){ filterStages(); refreshPOs(); });
+    if (stageSel) stageSel.addEventListener('change', refreshPOs);
+    if (matSel)   matSel.addEventListener('change',   refreshPOs);
+    if (poSel)    poSel.addEventListener('change',    function(){ renderPOHint(); renderAvail(selectedPORemaining()); });
+    if (qtyIn)    qtyIn.addEventListener('input',     function(){ renderAvail(selectedPORemaining()); });
+    filterStages(); refreshPOs();
+
+    // ── what the dialogue box refuses before the form posts ────────────────
+    // Usage is drawn from a specific purchase order, so the two ways an entry
+    // can fail here (no PO behind it, or more taken than that PO has left on
+    // site) are both known before the form is sent.
+    if (window.hdcDialog) {
+        hdcDialog.beforeSave('usageV2Form', function () {
+            var problems = [];
+            if (!poSel || !poSel.value) {
+                problems.push({
+                    message: poRows.length
+                        ? 'Pick the purchase order this material is being taken from.'
+                        : 'That project and stage hold no stock of this material yet. Record the delivery first, then log the usage against it.',
+                    focus: poRows.length ? poSel : matSel
+                });
+                return problems;
+            }
+            var avail = selectedPORemaining();
+            var pickedOpt = poSel.options[poSel.selectedIndex];
+            var unit = (pickedOpt && pickedOpt.getAttribute) ? (pickedOpt.getAttribute('data-unit') || '') : '';
+            var q = parseFloat((qtyIn && qtyIn.value) || '0') || 0;
+            if (q > avail + 0.001) {
+                problems.push({
+                    message: 'Only ' + avail.toLocaleString('en-PK', { maximumFractionDigits: 2 })
+                        + (unit ? ' ' + unit : '') + ' of this material is still available from PO #' + poSel.value
+                        + '; ' + q.toLocaleString('en-PK', { maximumFractionDigits: 2 }) + ' was entered.',
+                    focus: qtyIn
+                });
+            }
+            return problems;
+        });
+    }
+})();
+
+// ── shared register behaviour (static/hdc/js/pages/purchase_delivery.js) ───
+// The All Sites / All Stages buttons are the same control the Delivery
+// register has, so both pages bind the one shared implementation.
+</script>
+<script src="/hdc_static/js/pages/purchase_delivery.js?v={{ hdc_asset_stamp }}"></script>
+<script>
+(function () {
+    if (!window.hdcPurchaseDelivery) return;
+    window.hdcPurchaseDelivery.bindAllScopeButtons(document, {
+        form: 'usageFilterForm',
+        project: 'usageFilterProject',
+        stage: 'usageFilterStage',
+        allSites: 'usageFilterAllSitesBtn',
+        allStages: 'usageFilterAllStagesBtn'
+    });
+})();
+
+function openUsageEditModal(id, date, qty, projId, stageId, notes) {
+    var form = document.getElementById('usageEditForm');
+    form.action = '/hdc/purchase-v2/usage/' + id + '/edit';
+    document.getElementById('usageEditDate').value  = date;
+    document.getElementById('usageEditQty').value   = qty;
+    document.getElementById('usageEditNotes').value = notes;
+    setSelectVal('usageEditProject', projId);
+    setSelectVal('usageEditStage',   stageId);
+    new bootstrap.Modal(document.getElementById('usageEditModal')).show();
+}
+function openUsageVoidModal(id) {
+    var form = document.getElementById('usageVoidForm');
+    form.action = '/hdc/purchase-v2/usage/' + id + '/void';
+    new bootstrap.Modal(document.getElementById('usageVoidModal')).show();
+}
+function setSelectVal(id, val) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    for (var i = 0; i < el.options.length; i++) {
+        if (el.options[i].value == val) { el.selectedIndex = i; break; }
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,309 @@
+{% extends "shared/base.html" %}
+{% block title %}Suppliers{% endblock %}
+{% block page_heading %}Suppliers{% endblock %}
+
+{% block content %}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('purchase', 'suppliers') }}
+<div class="d-flex flex-wrap gap-2 align-items-center mt-1 mb-3">
+    <a href="{{ url_for('hdc_purchase_v2_page') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Back
+    </a>
+    <span class="badge bg-secondary">{{ suppliers|length }} suppliers</span>
+    <a href="{{ url_for('hdc_purchase_v2_suppliers_by_site') }}" class="btn btn-sm btn-outline-dark">
+        <i class="fas fa-diagram-project me-1"></i>Suppliers by Site
+    </a>
+    <a href="{{ url_for('hdc_purchase_v2_categories') }}" class="btn btn-sm btn-outline-primary">
+        <i class="fas fa-tags me-1"></i>Categories
+    </a>
+</div>
+
+<!-- Supplier list by material / category / site, all optional and combinable -->
+<div class="card hdc-card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="d-flex flex-wrap gap-2 align-items-end">
+            <div>
+                <label class="form-label small fw-semibold mb-1">Item Category</label>
+                <select name="category_id" class="form-select form-select-sm" style="min-width:180px">
+                    <option value="">All Categories</option>
+                    {% for c in category_options %}
+                    <option value="{{ c.id }}" {% if selected_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                    <option value="{{ uncategorized_id }}" {% if selected_category_id == uncategorized_id %}selected{% endif %}>Uncategorized</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label small fw-semibold mb-1">Item / Material</label>
+                <select name="material_id" class="form-select form-select-sm" style="min-width:170px">
+                    <option value="">All Items</option>
+                    {% for m in materials %}
+                    <option value="{{ m.id }}" {% if selected_material_id == m.id %}selected{% endif %}>{{ m.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label small fw-semibold mb-1">Site</label>
+                <select name="project_id" class="form-select form-select-sm" style="min-width:170px">
+                    <option value="">All Sites</option>
+                    {% for p in projects %}
+                    <option value="{{ p.id }}" {% if selected_project_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label small fw-semibold mb-1">Search</label>
+                <input type="text" name="q" class="form-control form-control-sm" style="min-width:180px"
+                       placeholder="Name or phone" value="{{ q or '' }}">
+            </div>
+            <div>
+                <label class="form-label small fw-semibold mb-1">Arrange</label>
+                <select name="sort" class="form-select form-select-sm">
+                    <option value="name" {% if sort_mode == 'name' %}selected{% endif %}>Name (A–Z)</option>
+                    <option value="purchases" {% if sort_mode == 'purchases' %}selected{% endif %}>Most purchase rows</option>
+                    <option value="balance" {% if sort_mode == 'balance' %}selected{% endif %}>Highest balance</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-sm btn-mint"><i class="fas fa-filter me-1"></i>Filter</button>
+            <a href="{{ url_for('hdc_purchase_v2_suppliers') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+            <a href="{{ url_for('hdc_purchase_v2_suppliers', sort=sort_mode) }}" class="btn btn-sm btn-outline-dark">All Categories</a>
+            <a href="{{ url_for('hdc_purchase_v2_suppliers', sort=sort_mode) }}" class="btn btn-sm btn-outline-dark">All Sites</a>
+        </form>
+    </div>
+</div>
+
+<!-- Add Supplier -->
+<div class="card hdc-card mb-4">
+    <div class="card-header hdc-card-header"><i class="fas fa-user-plus me-2"></i>Add New Supplier</div>
+    <div class="card-body">
+        <form method="POST" class="row g-2 align-items-end" data-hdc-dialog>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Supplier Name <span class="text-danger">*</span></label>
+                <input class="form-control" name="name" placeholder="Full name / company" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Phone</label>
+                <input class="form-control" name="phone" placeholder="03XX-XXXXXXX">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Address</label>
+                <input class="form-control" name="address" placeholder="Optional address">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Opening Payable</label>
+                <input class="form-control" type="number" step="0.01" min="0" name="opening_balance" placeholder="0">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Deals In (optional)</label>
+                <select name="category_ids[]" class="form-select" multiple size="3"
+                        title="Ctrl / Cmd-click to pick several item types">
+                    {% for c in category_options %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Sites Selected For (optional)</label>
+                <select name="project_ids[]" class="form-select" multiple size="3"
+                        title="Ctrl / Cmd-click to pick several sites">
+                    {% for p in projects %}
+                    <option value="{{ p.id }}">{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-mint w-100" type="submit"><i class="fas fa-save me-1"></i>Save</button>
+            </div>
+        </form>
+        <div class="form-text mt-2">
+            “Deals in” and the selected sites are what the list can be filtered by before the first purchase;
+            what a supplier has actually supplied and delivered is tracked automatically below.
+        </div>
+    </div>
+</div>
+
+<!-- Suppliers Table -->
+<div class="card hdc-card">
+    <div class="card-header hdc-card-header"><i class="fas fa-list me-2"></i>All Suppliers</div>
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Supplier</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th>Deals In (stated)</th>
+                    <th>Supplied Categories</th>
+                    <th class="text-end">Items</th>
+                    <th>Sites Supplied</th>
+                    <th>Assigned Sites</th>
+                    <th>Last Supply</th>
+                    <th class="text-end">Purchases</th>
+                    <th class="text-end">Paid</th>
+                    <th class="text-end">Tip</th>
+                    <th class="text-end">Settlement</th>
+                    <th class="text-end fw-bold">Balance</th>
+                    <th style="width:240px">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in suppliers %}
+                {% set balance = (s.balance or 0)|float %}
+                <tr {{ s|hdc_row_attrs }}>
+                    <td>
+                        <a href="{{ url_for('hdc_purchase_v2_supplier_detail', supplier_id=s.id) }}"
+                           class="fw-bold text-decoration-none">{{ s.name }}</a>
+                    </td>
+                    <td class="text-muted">{{ s.phone or '-' }}</td>
+                    <td>
+                        <span class="badge {% if (s.status or 'active') == 'active' %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ (s.status or 'active')|title }}
+                        </span>
+                    </td>
+                    <td>
+                        {% for name in s.stated_categories %}
+                        <span class="badge bg-info text-dark me-1">{{ name }}</span>
+                        {% else %}
+                        <span class="text-muted small">—</span>
+                        {% endfor %}
+                    </td>
+                    <td>
+                        {% for name in s.supplied_categories[:4] %}
+                        <span class="badge bg-secondary me-1">{{ name }}</span>
+                        {% endfor %}
+                        {% if s.supplied_categories|length > 4 %}
+                        <span class="badge bg-light text-dark">+{{ s.supplied_categories|length - 4 }}</span>
+                        {% elif not s.supplied_categories %}
+                        <span class="text-muted small">nothing yet</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end" title="{{ s.material_names|join(', ') }}">
+                        {{ s.material_count }}
+                    </td>
+                    <td class="small">
+                        {% if s.supplied_sites %}
+                        <span class="badge bg-success">{{ s.site_count }}</span>
+                        {{ s.supplied_sites[:3]|join(', ') }}{% if s.supplied_sites|length > 3 %} …{% endif %}
+                        <div class="text-muted">Rs {{ "{:,.0f}".format(s.delivered_value or 0) }} delivered</div>
+                        {% else %}
+                        <span class="text-muted">no delivery yet</span>
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        {% if s.stated_sites %}
+                        <span class="badge bg-warning text-dark">{{ s.stated_sites|length }}</span>
+                        {{ s.stated_sites[:3]|join(', ') }}{% if s.stated_sites|length > 3 %} …{% endif %}
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ s.last_supply_date or '—' }}</td>
+                    <td class="text-end">{{ "{:,.0f}".format(s.purchase_total or 0) }}</td>
+                    <td class="text-end text-success">{{ "{:,.0f}".format(s.payment_total or 0) }}</td>
+                    <td class="text-end">{{ "{:,.0f}".format(s.tip_total or 0) }}</td>
+                    <td class="text-end">{{ "{:,.0f}".format(s.settlement_total or 0) }}</td>
+                    <td class="text-end fw-bold {% if balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                        Rs {{ "{:,.0f}".format(balance) }}
+                    </td>
+                    <td>
+                        <div class="d-flex gap-1 justify-content-end flex-wrap">
+                            <a href="{{ url_for('hdc_purchase_v2_supplier_detail', supplier_id=s.id) }}"
+                               class="btn btn-sm btn-outline-primary" title="View Detail" aria-label="View Detail">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    title="Edit Supplier"
+                                    data-id="{{ s.id }}"
+                                    data-name="{{ (s.name or '')|replace('"', '&quot;') }}"
+                                    data-phone="{{ (s.phone or '')|replace('"', '&quot;') }}"
+                                    data-status="{{ (s.status or 'active') }}"
+                                    onclick="openSupplierEditModal(this)" aria-label="Edit Supplier">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <form method="POST" action="{{ url_for('hdc_purchase_v2_supplier_suspend', supplier_id=s.id) }}"
+                                  class="d-inline"
+                                  onsubmit="return confirm('{% if (s.status or 'active') == 'active' %}Set this supplier to suspended?{% else %}Activate this supplier?{% endif %}');">
+                                <input type="hidden" name="mode" value="{% if (s.status or 'active') == 'active' %}suspend{% else %}activate{% endif %}">
+                                <button class="btn btn-sm {% if (s.status or 'active') == 'active' %}btn-success{% else %}btn-warning{% endif %}"
+                                        type="submit"
+                                        title="{% if (s.status or 'active') == 'active' %}Click to suspend{% else %}Click to activate{% endif %}">
+                                    {% if (s.status or 'active') == 'active' %}Active{% else %}Suspended{% endif %}
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr {{ s|hdc_row_attrs }}><td colspan="15" class="text-center text-muted py-4">
+                    <i class="fas fa-inbox fa-2x mb-2 d-block opacity-30"></i>No suppliers found.
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Edit Supplier Modal -->
+<div class="modal fade" id="supplierEditModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header hdc-card-header">
+                <h5 class="modal-title"><i class="fas fa-user-edit me-2"></i>Edit Supplier</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" id="supplierEditForm" data-hdc-dialog>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Supplier Name</label>
+                        <input type="text" name="name" id="supplierEditName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Phone</label>
+                        <input type="text" name="phone" id="supplierEditPhone" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Status</label>
+                        <select name="status" id="supplierEditStatus" class="form-select">
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">Add Opening Payable</label>
+                        <input type="number" min="0" step="0.01" name="opening_balance_add" class="form-control" value="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-mint"><i class="fas fa-save me-1"></i>Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openSupplierEditModal(btn) {
+    var id = btn.getAttribute('data-id');
+    var name = btn.getAttribute('data-name') || '';
+    var phone = btn.getAttribute('data-phone') || '';
+    var status = btn.getAttribute('data-status') || 'active';
+    var form = document.getElementById('supplierEditForm');
+    form.action = '/hdc/purchase-v2/suppliers/' + id + '/edit';
+    document.getElementById('supplierEditName').value = name;
+    document.getElementById('supplierEditPhone').value = phone;
+    setSelectVal('supplierEditStatus', status);
+    new bootstrap.Modal(document.getElementById('supplierEditModal')).show();
+}
+
+function setSelectVal(id, val) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    for (var i = 0; i < el.options.length; i++) {
+        if (el.options[i].value == val) { el.selectedIndex = i; break; }
+    }
+}
+</script>
+{% endblock %}

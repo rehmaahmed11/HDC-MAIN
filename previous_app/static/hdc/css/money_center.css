@@ -1,0 +1,178 @@
+/* ==========================================================================
+   Record Money (Accounts → /hdc/accounts/money-center)
+
+   The page is built around the shared transaction form
+   (css/new_transaction.css), so this file only styles the frame around it:
+   the header, today's numbers, and the compact lists of what is still open.
+   ========================================================================== */
+
+.rm-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.rm-header h2 {
+    margin: 0 0 4px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+}
+
+.rm-subtitle {
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    max-width: 60ch;
+}
+
+.rm-header-links { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── optional open balances ──────────────────────────────────────────────── */
+.rm-pending > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    list-style: none;
+}
+.rm-pending > summary::-webkit-details-marker { display: none; }
+.rm-pending > summary::after { content: '+'; margin-inline-start: auto; color: var(--accent-strong); }
+.rm-pending[open] > summary::after { content: '−'; }
+.rm-pending-total { font-weight: 800; white-space: nowrap; }
+.rm-pending-help { color: var(--text-muted); font-size: .75rem; margin-bottom: 8px; }
+
+.rm-alert {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    border: 1px solid #fecaca;
+    background: #fff1f2;
+    color: #881337;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 0.86rem;
+    margin-bottom: 16px;
+}
+
+[data-theme="dark"] .rm-alert {
+    background: rgba(244, 63, 94, 0.12);
+    border-color: rgba(244, 63, 94, 0.35);
+    color: #fecdd3;
+}
+
+/* ── the open balances ───────────────────────────────────────────────────── */
+
+.rm-group { padding: 8px 0; border-bottom: 1px solid var(--card-border); }
+.rm-group:last-of-type { border-bottom: none; }
+
+.rm-group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 6px;
+}
+
+.rm-count {
+    display: inline-block;
+    min-width: 20px;
+    text-align: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 1px 6px;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+}
+
+.rm-group-total { font-weight: 800; font-size: 0.84rem; color: var(--text); }
+
+.rm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-top: 1px dashed var(--card-border);
+}
+
+.rm-row-main { min-width: 0; }
+.rm-row-name { font-size: 0.86rem; font-weight: 600; color: var(--text); }
+.rm-row-meta { font-size: 0.72rem; color: var(--text-muted); }
+.rm-row-side { text-align: right; white-space: nowrap; }
+.rm-row-amount { font-size: 0.86rem; font-weight: 700; color: var(--text); }
+
+.rm-row-action {
+    display: inline-block;
+    margin-top: 2px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 1px solid var(--input-border);
+    border-radius: 999px;
+    padding: 1px 10px;
+    color: var(--text-muted);
+    background: transparent;
+}
+
+.rm-row-action:hover { border-color: var(--accent); color: var(--accent-strong); }
+.rm-row-action.in:hover { border-color: #10b981; color: #047857; }
+
+.rm-more { font-size: 0.72rem; color: var(--text-muted); padding-top: 4px; }
+
+.rm-empty {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    padding: 6px 0;
+}
+
+/* ── accounts & recent entries ───────────────────────────────────────────── */
+
+.rm-account,
+.rm-entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-top: 1px dashed var(--card-border);
+}
+
+.rm-account:first-child,
+.rm-entry:first-child { border-top: none; }
+
+.rm-account-name { font-size: 0.86rem; color: var(--text); }
+.rm-account-amount { font-size: 0.86rem; font-weight: 700; color: var(--text); }
+.rm-account-amount.neg { color: #e11d48; }
+[data-theme="dark"] .rm-account-amount.neg { color: #fb7185; }
+
+.rm-entry-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.rm-entry-dot.in { background: #10b981; }
+.rm-entry-dot.out { background: #f43f5e; }
+.rm-entry-dot.transfer { background: #3b82f6; }
+
+.rm-entry-main { flex: 1; min-width: 0; }
+.rm-entry-title { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+.rm-entry-amount.in { color: #059669; }
+.rm-entry-amount.out { color: #e11d48; }
+.rm-entry-amount.transfer { color: #2563eb; }
+[data-theme="dark"] .rm-entry-amount.in { color: #34d399; }
+[data-theme="dark"] .rm-entry-amount.out { color: #fb7185; }
+[data-theme="dark"] .rm-entry-amount.transfer { color: #60a5fa; }
+
+@media (max-width: 575.98px) {
+    .rm-row { align-items: flex-start; }
+}

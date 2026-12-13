@@ -12,7 +12,7 @@ from werkzeug.routing import BuildError
 from hdc.config import BASE_DIR, ensure_dirs, get_flask_config, settings_for_app
 from hdc.extensions import (db, login_manager, _csrf_protect,
                             _ensure_db_runtime_ready, _inject_alert_count,
-                            load_user)
+                            _nav_sections, load_user)
 from hdc.routes import register_all
 from hdc.services.audit import register_audit_events
 from hdc.core.bootstrap import _ensure_bootstrap_once
@@ -141,6 +141,8 @@ def create_app(config_overrides=None):
     # Same hook order as the original module: runtime self-heal first,
     # then CSRF enforcement.
     app.context_processor(_inject_alert_count)
+    # Sidebar contents come from hdc/core/navigation.py (PRD workstream A2).
+    app.jinja_env.globals['hdc_nav_sections'] = _nav_sections
     app.before_request(_ensure_db_runtime_ready)
     app.before_request(_csrf_protect)
 
