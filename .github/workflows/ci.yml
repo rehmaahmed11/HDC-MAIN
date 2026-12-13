@@ -36,6 +36,13 @@ jobs:
       - name: Ensure databases and archives stay out of Git
         run: python scripts/check_db_safety.py
 
+      - name: Check the feature contract (nothing removed)
+        # PRD_WIRING_PLAN.md promises the redesign never drops a current option.
+        # This compares the live app against qa/feature_contract.json and fails
+        # if any route, model, template or asset disappeared. Additions pass;
+        # an intentional removal must update the manifest in the same commit.
+        run: python scripts/check_feature_contract.py
+
       - name: Tools section regression smoke
         # Named, fast signal for the Tools area: every fix recorded in
         # TOOLS_SECTION_CRUD_HEALTH_AUDIT.md has a case in test_tool_crud_gaps,
