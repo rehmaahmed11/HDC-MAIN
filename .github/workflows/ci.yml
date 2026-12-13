@@ -36,6 +36,12 @@ jobs:
       - name: Ensure databases and archives stay out of Git
         run: python scripts/check_db_safety.py
 
+      - name: Living inventory (PRD E4)
+        # Regenerated from the live app, so it cannot drift from what shipped.
+        run: |
+          python scripts/gen_inventory.py --write
+          python -m unittest tests.test_inventory
+
       - name: Design system (PRD C1/C2/C4/C5)
         # Pins the shared page components, the non-colour design tokens, and
         # the fact that both are additive: a page that ignores them is
