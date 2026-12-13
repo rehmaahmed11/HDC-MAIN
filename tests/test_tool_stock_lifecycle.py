@@ -452,9 +452,20 @@ class ToolStockLifecycleTestCase(unittest.TestCase):
             self.assertRegex(html, rf'id="{select_id}"[^>]*>\s*<option value=""')
         self.assertIn('value="__new">＋ Create new category…', html)
         self.assertIn('id="toolNewCategory"', html)
-        self.assertIn("HDCComboList.attach('toolCategoryInput', 'toolCategorySelect'", html)
-        self.assertIn("HDCComboList.attach('inventoryCategoryInput', 'inventoryCategorySelect'", html)
-        self.assertIn("querySelectorAll('.js-edit-tool-category-input')", html)
+
+        # PRD C3 moved this page's inline script into
+        # static/hdc/js/pages/tool_inventory.js, so the behaviour is asserted
+        # against the served asset rather than the page source.  Script text is
+        # not HTML, and checking the real file is stricter: it proves the file
+        # is reachable, not just that a string was copied into a template.
+        self.assertIn('js/pages/tool_inventory.js', html,
+                      'the inventory page must load its extracted script')
+        script = self.client.get('/hdc_static/js/pages/tool_inventory.js')
+        self.assertEqual(script.status_code, 200)
+        js = script.get_data(as_text=True)
+        self.assertIn("HDCComboList.attach('toolCategoryInput', 'toolCategorySelect'", js)
+        self.assertIn("HDCComboList.attach('inventoryCategoryInput', 'inventoryCategorySelect'", js)
+        self.assertIn("querySelectorAll('.js-edit-tool-category-input')", js)
         for select_id in ('toolCategorySelect', 'inventoryCategorySelect',
                           f'editToolCategorySelect{tool.id}'):
             self.assertIsNotNone(re.search(
