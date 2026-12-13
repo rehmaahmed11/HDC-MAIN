@@ -22,7 +22,9 @@ STATIC_JS = os.path.join(BASE, "static", "hdc", "js")
 
 DOMAIN_OF = {
     "shared": ["base.html", "_pagination.html", "_combo_field.html", "forbidden.html",
-               "_result_dialog.html", "_page_head.html", "_section_nav.html"],
+               "_result_dialog.html", "_page_head.html", "_section_nav.html",
+               # PRD C1+C2: the shared page skeleton and component macros.
+               "_ui.html"],
     "auth": ["login.html", "access_home.html"],
     # workflow_guide.html is the "Start here" macro block included by
     # dashboard.html — it lives in dashboard/ so keep it in this domain.
@@ -87,6 +89,9 @@ DOMAIN_OF = {
     "users": ["users.html", "event_recorder.html",
               "_permission_editor.html", "_record_access_editor.html"],
     "accounts": ["accounts.html", "account_ledger.html",
+                 # PRD D1: the loan book.  The service existed at the baseline
+                 # but no route reached it; these are its pages.
+                 "loans.html", "loan_form.html", "loan_detail.html",
                  "accounts_entries.html", "accounts_transaction_edit.html",
                  "accounts_reconciliation.html",
                  "accounts_kpi_detail.html", "transaction_receipt.html",

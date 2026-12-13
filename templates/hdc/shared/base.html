@@ -72,7 +72,7 @@
     </noscript>
 </head>
 {% set current_permission_page = hdc_page_id_for_path(request.path) %}
-<body data-hdc-custom-access="{{ 'true' if current_user.permissions_json or current_user.record_scope_enabled else 'false' }}" data-hdc-page-write="{{ 'true' if hdc_page_allowed(current_permission_page, 'write') else 'false' }}">
+<body data-hdc-custom-access="{{ 'true' if current_user.permissions_json or current_user.record_scope_enabled else 'false' }}" data-hdc-page-write="{{ 'true' if hdc_page_allowed(current_permission_page, 'write') else 'false' }}"{% if focus is defined and focus %} data-tool-focus="{{ focus }}"{% endif %}>
 <style>
 body[data-hdc-custom-access="true"][data-hdc-page-write="false"] form[method="post"]:not([action="/hdc/logout"]),
 body[data-hdc-custom-access="true"][data-hdc-page-write="false"] form[method="POST"]:not([action="/hdc/logout"]) { display:none !important; }
