@@ -514,3 +514,37 @@ functional, and shortens feedback from 17 minutes to 8. It does all of this
 **additively**, in seven independently revertible phases, and the
 "nothing is lost" promise is now a CI check that fails the build — already
 committed — rather than a sentence in a document.
+
+---
+
+## 9. Delivery status
+
+Measured against the plan above. `✓` means shipped and proven by a CI step;
+`—` means not started. Nothing here is marked done because a commit message
+says so — each `✓` names the check that would fail if it regressed.
+
+| Item | State | Proof |
+|---|---|---|
+| Phase 0 — feature-contract guard | ✓ | `check_feature_contract.py` in CI |
+| A1 — split `tool_rental` (4,418 → 1,226) | ✓ | URL map diff 327 = 327; 410 tool tests |
+| A1 — split `projects.py` (927 → 4 modules) | ✓ | URL map identical; 115 project tests |
+| A2 — navigation as data | ✓ | sidebar byte-identical (10,377 B) |
+| A4 — function-size cap, shrink-only | ✓ | probe rejected; allow-list 58/27 |
+| B2 — route-access table, fail-closed at boot | ✓ | gate refuses boot for an unguarded route; 15 gaps fixed |
+| C1/C2 — shared page skeleton + components | ✓ | `tests/test_design_system.py` |
+| C4 — design tokens (non-colour axes) | ✓ | tokens added; additive-only asserted |
+| C5 — accessibility baseline | ✓ | focus ring, sr-only, reduced-motion |
+| C3 — inline scripts → `static/js/pages/` | partly | `tool_inventory.js` (508 lines) moved |
+| D1 — Loans page | ✓ | 7 routes; `tests/test_loans_page.py` |
+| D5 — `/healthz` | ✓ | `tests/test_healthz.py` (503 on a broken DB) |
+| E4 — living inventory | ✓ | `scripts/gen_inventory.py`; `tests/test_inventory.py` |
+| B1 — `unit_of_work` + advisory lock | — | not started; the plan's highest-risk item |
+| B3 — Alembic baseline | — | not started; needs the DB-copy rehearsal |
+| B4 — pinned lockfile | — | not started |
+| D3 — browser breadth beyond 27 pages | — | `PAGES` now includes the loans page |
+| E1 — production environment gate | — | blocked: branch-protection API returns 403 here |
+| E3 — CI ≤ 8 minutes | — | still ~18 min; test suite dominates |
+
+The three big remaining items (B1, B3, B4) are the ones the plan itself marks
+as highest risk, and they are the ones that most need a verified backup and a
+rehearsal rather than a quick pass. They are deliberately not rushed.
