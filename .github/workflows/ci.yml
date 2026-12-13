@@ -36,6 +36,13 @@ jobs:
       - name: Ensure databases and archives stay out of Git
         run: python scripts/check_db_safety.py
 
+      - name: Check the route access table
+        # PRD workstream B2: every mutating route must be declared, and every
+        # declared write must actually contain a guard in its view.
+        run: |
+          python scripts/gen_route_access.py
+          python -m unittest tests.test_route_access
+
       - name: Check the feature contract (nothing removed)
         # PRD_WIRING_PLAN.md promises the redesign never drops a current option.
         # This compares the live app against qa/feature_contract.json and fails

@@ -877,6 +877,7 @@ def register(app):
         })
 
     @app.route('/hdc/api/tool-rental/serials/<int:serial_id>/status')
+    @_money_write_required()
     @login_required
     def hdc_api_serial_status(serial_id):
         """Get detailed status of a single serial-numbered piece.

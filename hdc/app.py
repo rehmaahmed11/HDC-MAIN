@@ -143,6 +143,7 @@ def create_app(config_overrides=None):
     app.context_processor(_inject_alert_count)
     # Sidebar contents come from hdc/core/navigation.py (PRD workstream A2).
     app.jinja_env.globals['hdc_nav_sections'] = _nav_sections
+
     app.before_request(_ensure_db_runtime_ready)
     app.before_request(_csrf_protect)
 
@@ -269,5 +270,14 @@ def create_app(config_overrides=None):
 
     register_audit_events()
     register_all(app)
+
+    # Route access declaration (PRD workstream B2).  Runs AFTER routes are
+    # registered and fails start-up when a declared write route has no guard in
+    # its view, or when the table names a route that no longer exists.  Skipped
+    # under TESTING because tests deliberately build partial applications.
+    if not app.config.get('TESTING'):
+        from hdc.core.route_access import assert_every_route_declared
+        assert_every_route_declared(app)
+
     _ensure_bootstrap_once(app)
     return app

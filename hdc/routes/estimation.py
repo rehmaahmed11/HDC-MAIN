@@ -7,7 +7,7 @@ original @app.route decorator and endpoint name.
 from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_login import login_required
 
-from hdc.extensions import db
+from hdc.extensions import _money_write_required, db
 from hdc.models.projects import CustomFormula, Estimation, EstimationStage
 from hdc.services.estimation import CONCRETE_GRADES, CONCRETE_RATIOS, DEFAULT_BAG_CFT, DEFAULT_DRY_FACTOR, DEFAULT_WC_RATIO, _create_project_from_estimation, _normalize_estimation_rows
 from hdc.services.lookups import _next_office_staff_code, _next_project_code, _next_worker_code
@@ -17,6 +17,7 @@ from hdc.utils.format import _flt, _safe_eval, _to_meters, _to_mm
 def register(app):
     """Register Estimation engine, project estimation and code APIs."""
     @app.route('/hdc/estimation', methods=['GET', 'POST'])
+    @_money_write_required()
     @login_required
     def hdc_estimation():
         result   = None
@@ -125,6 +126,7 @@ def register(app):
 
 
     @app.route('/project-estimation/save', methods=['POST'])
+    @_money_write_required()
     @login_required
     def hdc_project_estimation_save():
         data = request.get_json(silent=True) or {}
@@ -171,6 +173,7 @@ def register(app):
 
 
     @app.route('/project-estimation/convert/<est_id>', methods=['POST'])
+    @_money_write_required()
     @login_required
     def hdc_project_estimation_convert(est_id):
         est = Estimation.query.get(est_id)
@@ -220,6 +223,7 @@ def register(app):
 
 
     @app.route('/hdc/estimation/formulas', methods=['GET', 'POST'])
+    @_money_write_required()
     @login_required
     def hdc_formulas():
         if request.method == 'POST':
