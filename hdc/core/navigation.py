@@ -168,6 +168,11 @@ NAV_SECTIONS = (
             {'label': 'Shared Expenses', 'icon': 'fa-users-rectangle',
              'endpoint': 'hdc_shared_expenses', 'permission': 'shared_expenses',
              'admin_only': True, 'match': ('/hdc/accounts/shared',)},
+            # PRD D1: the loan book. Before this, services/loans.py was fully
+            # built but unreachable, and the app pointed at a page that did
+            # not exist.
+            {'label': 'Loans', 'icon': 'fa-handshake-angle',
+             'endpoint': 'hdc_loans', 'match': ('/hdc/accounts/loans',)},
         ),
     },
     {

@@ -102,6 +102,15 @@ def _link_client_party(project, client_name, *, party_id=None, phone=None):
         return False, None, False
 
 
+def drawing_return_url(drawing):
+    parent = drawing.stage
+    if parent and record_allowed(current_user, 'hdc_project', parent.project_id):
+        destination = url_for('hdc_project_detail', pid=parent.project_id)
+        if may_access_path(current_user, destination) is not False:
+            return destination
+    return permission_landing_url(current_user)
+
+
 def register(app):
         @app.route('/hdc/projects/<int:pid>/stage/add', methods=['GET', 'POST'])
         @_money_write_required()
@@ -454,14 +463,6 @@ def register(app):
                     .order_by(StageDefinition.default_order, StageDefinition.id)
                     .all())
             return render_template('projects/stage_library.html', defs=defs, project=project)
-
-        def drawing_return_url(drawing):
-            parent = drawing.stage
-            if parent and record_allowed(current_user, 'hdc_project', parent.project_id):
-                destination = url_for('hdc_project_detail', pid=parent.project_id)
-                if may_access_path(current_user, destination) is not False:
-                    return destination
-            return permission_landing_url(current_user)
 
         def _stage_form_subcontractor_pool():
             return Subcontractor.query.order_by(Subcontractor.name.asc(), Subcontractor.id.asc()).all()

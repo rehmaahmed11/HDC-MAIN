@@ -36,6 +36,11 @@ jobs:
       - name: Ensure databases and archives stay out of Git
         run: python scripts/check_db_safety.py
 
+      - name: Loans page (PRD D1)
+        # The Loans service was complete at the baseline but unreachable;
+        # this pins the page and the "one ledger" guarantee.
+        run: python -m unittest tests.test_loans_page
+
       - name: Check the route access table
         # PRD workstream B2: every mutating route must be declared, and every
         # declared write must actually contain a guard in its view.

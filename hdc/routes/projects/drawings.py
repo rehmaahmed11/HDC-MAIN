@@ -27,6 +27,7 @@ from hdc.models.projects import Project, Stage, StageDefinition, StageDrawing, S
 from hdc.models.subcontract import Subcontractor
 from hdc.models.workforce import TimeEntry, Worker
 from hdc.services.accounts import _ACCOUNT_COMPANY_TYPES, _accounts_post_owner_receipt, _accounts_set_void_by_source
+from .stages import drawing_return_url
 from hdc.services.aggregation import _apply_aggregated_project_costs, _apply_aggregated_stage_costs, _running_projects_receivable_rows
 from hdc.services.lookups import _next_project_code
 from hdc.services.parties import (

@@ -66,7 +66,7 @@ EXPECTED_GROUPS = (
     ('reports', 'Reports', ('/hdc/reports', '/hdc/reports/glance')),
     ('accounts', 'Accounts & Cash',
      ('/hdc/accounts/hub', '/hdc/accounts/money-center', '/hdc/accounts/cashflow/register',
-      '/hdc/accounts/shared')),
+      '/hdc/accounts/shared', '/hdc/accounts/loans')),
     ('administration', 'Administration',
      ('/hdc/users', '/hdc/event-recorder', '/hdc/settings')),
 )
