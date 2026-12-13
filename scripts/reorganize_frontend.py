@@ -24,7 +24,9 @@ DOMAIN_OF = {
     "shared": ["base.html", "_pagination.html", "_combo_field.html", "forbidden.html",
                "_result_dialog.html", "_page_head.html", "_section_nav.html"],
     "auth": ["login.html", "access_home.html"],
-    "dashboard": ["dashboard.html", "kpi_detail.html"],
+    # workflow_guide.html is the "Start here" macro block included by
+    # dashboard.html — it lives in dashboard/ so keep it in this domain.
+    "dashboard": ["dashboard.html", "workflow_guide.html", "kpi_detail.html"],
     "projects": ["projects.html", "add_project.html", "edit_project.html",
                  "project_detail.html", "project_report_print.html",
                  "stage_form.html", "stage_ledger.html",
