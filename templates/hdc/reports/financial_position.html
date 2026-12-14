@@ -1,0 +1,310 @@
+{% extends "shared/base.html" %}
+{% block title %}Financial Position{% endblock %}
+{% block page_heading %}Financial Position{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mt-1 mb-2 gap-2">
+    <div>
+        <div class="fw-bold">Where we stand</div>
+        <div class="small text-muted">
+            {{ pos.from_day.strftime('%Y-%m-%d') }} to {{ pos.to_day.strftime('%Y-%m-%d') }}
+            &middot; cash from the ledger, not from register sums
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <form class="d-flex gap-2 align-items-center" method="get"
+              action="{{ url_for('hdc_financial_position') }}">
+            <input type="date" name="from" value="{{ pos.from_day.isoformat() }}"
+                   class="form-control form-control-sm" style="width:auto" aria-label="From date">
+            <span class="text-muted small">to</span>
+            <input type="date" name="to" value="{{ pos.to_day.isoformat() }}"
+                   class="form-control form-control-sm" style="width:auto" aria-label="To date">
+            <button class="btn btn-sm btn-outline-primary">Apply</button>
+        </form>
+        <a href="{{ url_for('hdc_financial_position_csv', **request.args) }}"
+           class="btn btn-sm btn-mint">
+            <i class="fas fa-download me-1"></i>CSV
+        </a>
+        <a href="{{ url_for('hdc_reports') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-chart-bar me-1"></i>Reports
+        </a>
+    </div>
+</div>
+
+{# --- the headline: cash is a fact, the rest is a position --- #}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="kpi-card kpi-blue">
+            <div class="kpi-label">Closing Cash</div>
+            <div class="kpi-value small">{{ "{:,.0f}".format(pos.closing_cash) }}</div>
+            <div class="kpi-sub">Ledger balance on {{ pos.to_day.strftime('%d %b') }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card kpi-teal">
+            <div class="kpi-label">Receivable</div>
+            <div class="kpi-value small">{{ "{:,.0f}".format(pos.receivable) }}</div>
+            <div class="kpi-sub">Clients still owe us</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card kpi-orange">
+            <div class="kpi-label">Payable</div>
+            <div class="kpi-value small">{{ "{:,.0f}".format(pos.payable_total) }}</div>
+            <div class="kpi-sub">We still owe others</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="kpi-card {% if pos.balances >= 0 %}kpi-profit{% else %}kpi-loss{% endif %}">
+            <div class="kpi-label">Net Position</div>
+            <div class="kpi-value small">{{ "{:,.0f}".format(pos.balances) }}</div>
+            <div class="kpi-sub">Cash + receivable &minus; payable</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    {# --- cash movement --- #}
+    <div class="col-12 col-lg-6">
+        <div class="hdc-card">
+            <div class="hdc-card-head">
+                <span><i class="fas fa-wallet me-2"></i>Cash movement</span>
+                <span class="badge bg-secondary">from the ledger</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <td>Opening cash</td>
+                            <td class="text-end">{{ "{:,.2f}".format(pos.opening_cash) }}</td>
+                        </tr>
+                        <tr class="text-success">
+                            <td>Cash in</td>
+                            <td class="text-end">+ {{ "{:,.2f}".format(pos.cash_in) }}</td>
+                        </tr>
+                        <tr class="text-danger">
+                            <td>Cash out</td>
+                            <td class="text-end">&minus; {{ "{:,.2f}".format(pos.cash_out) }}</td>
+                        </tr>
+                        <tr class="table-secondary fw-bold">
+                            <td>Closing cash</td>
+                            <td class="text-end">{{ "{:,.2f}".format(pos.closing_cash) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-3 py-2 small text-muted border-top">
+                Opening + in &minus; out = closing, always, because all three are read
+                from the same ledger with different cut-offs.
+                {% if pos.transfer %}
+                <br>Internal transfers of {{ "{:,.0f}".format(pos.transfer) }} moved between
+                your own accounts and are deliberately <strong>not</strong> counted as
+                cash in, so a transfer can never look like income.
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {# --- reconciliation: the comparison that was missing --- #}
+    <div class="col-12 col-lg-6">
+        <div class="hdc-card">
+            <div class="hdc-card-head">
+                <span><i class="fas fa-scale-balanced me-2"></i>Ledger vs module registers</span>
+                {% if pos.drift|abs > 1 %}
+                <span class="badge bg-danger">drift</span>
+                {% else %}
+                <span class="badge bg-success">in step</span>
+                {% endif %}
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <td>Cash out <span class="text-muted small">(ledger)</span></td>
+                            <td class="text-end">{{ "{:,.2f}".format(pos.ledger_out) }}</td>
+                        </tr>
+                        <tr>
+                            <td>Sum of module registers</td>
+                            <td class="text-end">{{ "{:,.2f}".format(pos.register_out) }}</td>
+                        </tr>
+                        <tr class="{% if pos.drift|abs > 1 %}table-danger{% else %}table-success{% endif %} fw-bold">
+                            <td>Difference</td>
+                            <td class="text-end">{{ "{:,.2f}".format(pos.drift) }}
+                                <span class="small">({{ "{:.1f}".format(pos.drift_pct) }}%)</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-3 py-2 small border-top">
+                {% if pos.drift|abs > 1 %}
+                <span class="text-danger fw-semibold">
+                    A register records money that the ledger does not.
+                </span>
+                Either a module row never posted an accounts entry, or it was posted
+                with a different amount. The ledgers below show which one to look at.
+                {% else %}
+                <span class="text-success fw-semibold">Ledger and registers agree.</span>
+                Every register row has a matching cash effect.
+                {% endif %}
+            </div>
+            <div class="table-responsive border-top">
+                <table class="table hdc-table table-sm mb-0">
+                    <thead>
+                        <tr><th>Register</th><th class="text-end">Period total</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for key, label in [
+                            ('expense', 'Expense'), ('office', 'Office expense'),
+                            ('material', 'Purchase (legacy)'), ('purchase_v2', 'Purchase (v2)'),
+                            ('labour', 'Labour'), ('subcontract', 'Subcontract'),
+                            ('received', 'Client receipts')] %}
+                        <tr>
+                            <td class="small">{{ label }}</td>
+                            <td class="text-end small">{{ "{:,.0f}".format(pos.register[key]) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# --- the rows that caused the drift --- #}
+    {% if pos.drift|abs > 1 and pos.unposted.total %}
+    <div class="col-12">
+        <div class="hdc-card border-danger">
+            <div class="hdc-card-head">
+                <span><i class="fas fa-triangle-exclamation me-2 text-danger"></i>
+                    Register rows with no ledger entry</span>
+                <span class="badge bg-danger">{{ pos.unposted.total }} row(s)</span>
+            </div>
+            <div class="px-3 py-2 small text-muted border-bottom">
+                These are recorded in a module but never moved an account balance.
+                Total {{ "{:,.0f}".format(pos.unposted.amount) }}.
+                Reconcile them in
+                <a href="{{ url_for('hdc_accounts_reconciliation') }}">Accounts &rarr; Reconciliation</a>
+                so the register and the ledger agree.
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0">
+                    <thead>
+                        <tr><th>Date</th><th>Family</th><th>Counterparty</th>
+                            <th class="text-end">Amount</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for row in pos.unposted.rows %}
+                        <tr>
+                            <td class="small">{{ row.date or '-' }}</td>
+                            <td class="small">{{ row.family }}</td>
+                            <td class="small">{{ row.party or '-' }}</td>
+                            <td class="text-end small">{{ "{:,.2f}".format(row.amount) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if pos.unposted.total > pos.unposted.rows|length %}
+            <div class="px-3 py-2 small text-muted border-top">
+                Showing the {{ pos.unposted.rows|length }} largest by amount, out of
+                {{ pos.unposted.total }}. The full list is in Reconciliation.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {# --- payable detail --- #}
+    <div class="col-12 col-lg-6">
+        <div class="hdc-card">
+            <div class="hdc-card-head">
+                <span><i class="fas fa-file-invoice-dollar me-2"></i>Payable by party</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0">
+                    <thead>
+                        <tr><th>Party</th><th class="text-end">Open rows</th><th class="text-end">Balance</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for row in pos.payable_rows %}
+                        <tr>
+                            <td>{{ row.name }}</td>
+                            <td class="text-end text-muted small">{{ row.open_rows }}</td>
+                            <td class="text-end">{{ "{:,.2f}".format(row.amount) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-secondary fw-bold">
+                        <tr>
+                            <td colspan="2">Total payable</td>
+                            <td class="text-end">{{ "{:,.2f}".format(pos.payable_total) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="px-3 py-2 small text-muted border-top">
+                Read from the supplier, worker, office-staff and subcontractor
+                sub-ledgers. A negative balance means that party is owed to us
+                (an advance we have paid).
+            </div>
+        </div>
+    </div>
+
+    {# --- accounts --- #}
+    <div class="col-12 col-lg-6">
+        <div class="hdc-card">
+            <div class="hdc-card-head">
+                <span><i class="fas fa-building-columns me-2"></i>Cash accounts</span>
+                <a href="{{ url_for('hdc_accounts_manage') }}"
+                   class="btn btn-sm btn-outline-secondary">Manage</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table hdc-table table-sm mb-0">
+                    <thead>
+                        <tr><th>Account</th><th class="text-end">Opening</th>
+                            <th class="text-end">Balance now</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for acc in pos.accounts %}
+                        <tr>
+                            <td>
+                                {{ acc.name }}
+                                <span class="badge bg-light text-dark ms-1">{{ acc.type }}</span>
+                            </td>
+                            <td class="text-end text-muted">{{ "{:,.0f}".format(acc.opening_balance) }}</td>
+                            <td class="text-end {% if acc.current_balance < 0 %}text-danger fw-bold{% endif %}">
+                                {{ "{:,.2f}".format(acc.current_balance) }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">No cash or bank accounts yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-secondary fw-bold">
+                        <tr>
+                            <td colspan="2">Total now</td>
+                            <td class="text-end">
+                                {{ "{:,.2f}".format(pos.accounts|sum(attribute='current_balance')) }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="px-3 py-2 small text-muted border-top">
+                "Balance now" includes every posted row regardless of date, which is
+                what the Accounts screen shows. The closing-cash figure above is
+                cut off at {{ pos.to_day.strftime('%d %b') }}, so the two differ when
+                something is dated in the future.
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-light border mt-3 small text-muted mb-0">
+    <strong>What this statement does not claim.</strong>
+    Cash is a fact taken from the ledger. Receivable and payable are open
+    balances on sub-ledgers. None of these is profit &mdash; a project can hold
+    cash and still be losing money. Cost and profit live on the project pages
+    and the Costs tab.
+</div>
+{% endblock %}
