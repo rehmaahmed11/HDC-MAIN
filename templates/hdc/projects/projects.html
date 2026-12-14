@@ -46,6 +46,7 @@
         <td><span class="badge {% if p.status in ['Active','active'] %}bg-success{% else %}bg-secondary{% endif %}">{{ p.status }}</span></td>
         <td>
             <a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="btn btn-sm btn-outline-primary" title="View details" aria-label="View details"><i class="fas fa-eye"></i></a>
+            {% if hdc_page_allowed('project_detail') %}<a href="{{ url_for('hdc_project_costs', pid=p.id) }}" class="btn btn-sm btn-outline-success" title="Cost breakdown" aria-label="Cost breakdown"><i class="fas fa-coins"></i></a>{% endif %}
             {% if hdc_page_allowed('project_detail', 'write') and hdc_record_allowed('hdc_project', p.id, 'write') %}<a href="{{ url_for('hdc_edit_project', pid=p.id) }}" class="btn btn-sm btn-outline-secondary" title="Edit" aria-label="Edit"><i class="fas fa-edit"></i></a>{% endif %}
         </td>
     </tr>

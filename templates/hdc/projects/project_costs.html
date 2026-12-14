@@ -1,0 +1,433 @@
+{% extends "shared/base.html" %}
+{% block title %}{{ p.name }} — Costs{% endblock %}
+{% block page_heading %}Project Costs{% endblock %}
+
+{% block content %}
+{#
+  Project → Costs (by item / by entry / by stage).
+
+  READ-ONLY.  Every figure comes from hdc/services/project_costs.py, which only
+  reads tables other modules already own, so nothing on this page can change a
+  ledger, a payment or the project itself.
+
+  Why it is a separate page rather than a block inside project_detail.html:
+  that page is already 970 lines and is the most-edited template in the app.
+  Adding a tab link to it is a one-line change; adding a second cost report
+  inside it would not be.  The existing stage table, the cost-split KPIs and
+  the stage ledger all stay exactly as they are.
+
+  Every view state lives in the query string (view / head / stage_id /
+  date_from / date_to / item), so a state is linkable, bookmarkable, survives
+  the back button, and can be tested without a browser.
+#}
+{% from "shared/_section_nav.html" import section_nav with context %}
+{{ section_nav('projects', 'projects') }}
+
+
+{# ---------- header ---------- #}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-coins me-2 text-mint"></i>{{ p.name }}
+            {% if p.status %}<span class="badge bg-light text-muted ms-2">{{ p.status }}</span>{% endif %}
+        </h2>
+        <div class="text-muted small">
+            Project {{ p.project_code or p.id }} · cost breakdown by item, entry and stage
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="btn btn-mint btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Back to Project
+        </a>
+        <a href="{{ url_for('hdc_project_costs_csv', pid=p.id, **qs_with()) }}" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-file-csv me-1"></i>Export CSV
+        </a>
+    </div>
+</div>
+
+{# ---------- KPIs ---------- #}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <div class="text-muted small">Contract Value</div>
+            <div class="h5 mb-0 text-success">{{ '{:,.0f}'.format(summary.contract_value) }}
+                <small class="text-muted">PKR</small></div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <div class="text-muted small">Actual Cost</div>
+            <div class="h5 mb-0 text-danger">{{ '{:,.0f}'.format(summary.actual_cost) }}
+                <small class="text-muted">PKR</small></div>
+            <div class="small text-muted">{{ summary.item_count }} items · {{ summary.entry_count }} entries</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <div class="text-muted small">Profit</div>
+            <div class="h5 mb-0 {% if summary.profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                {{ '{:,.0f}'.format(summary.profit) }} <small class="text-muted">PKR</small></div>
+            <div class="small text-muted">{{ summary.margin_pct|round(1) }}% margin</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card hdc-card h-100"><div class="card-body">
+            <div class="text-muted small">Est. vs Actual</div>
+            {% if summary.variance_pct is none %}
+                <div class="h5 mb-0 text-muted">—</div>
+                <div class="small text-muted">no estimate recorded</div>
+            {% else %}
+                <div class="h5 mb-0 {% if summary.variance_pct > 0 %}text-warning{% else %}text-success{% endif %}">
+                    {{ '%+.1f'|format(summary.variance_pct) }}%</div>
+                <div class="small text-muted">
+                    {{ 'over' if summary.variance_pct > 0 else 'under' }} estimate
+                    ({{ '{:,.0f}'.format(summary.estimated_cost) }})
+                </div>
+            {% endif %}
+        </div></div>
+    </div>
+</div>
+
+{# ---------- view switch + filters ---------- #}
+<div class="card hdc-card mb-3"><div class="card-body">
+    <div class="d-flex flex-wrap gap-2 align-items-end">
+        <div>
+            <label class="form-label small text-muted d-block mb-1">View</label>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Cost view">
+                {% for key, label, icon in (
+                    ('item', 'By Item', 'fa-cubes'),
+                    ('entry', 'By Entry', 'fa-receipt'),
+                    ('stage', 'By Stage', 'fa-layer-group')) %}
+                <a href="{{ url_for('hdc_project_costs', pid=p.id, **qs_with(view=key, item=None)) }}"
+                   class="btn {{ 'btn-mint' if flt.view == key else 'btn-outline-secondary' }}">
+                    <i class="fas {{ icon }} me-1"></i>{{ label }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <form method="get" action="{{ url_for('hdc_project_costs', pid=p.id) }}"
+              class="d-flex flex-wrap gap-2 align-items-end">
+            <input type="hidden" name="view" value="{{ flt.view }}">
+            <div>
+                <label class="form-label small text-muted mb-1" for="fHead">Category</label>
+                <select class="form-select form-select-sm" id="fHead" name="head">
+                    <option value="">All categories</option>
+                    {% for opt in head_options %}
+                    <option value="{{ opt.id }}" {% if flt.head == opt.id %}selected{% endif %}>{{ opt.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label small text-muted mb-1" for="fStage">Stage</label>
+                <select class="form-select form-select-sm" id="fStage" name="stage_id">
+                    <option value="">All stages</option>
+                    {% for opt in stage_options %}
+                    <option value="{{ opt.id }}" {% if flt.stage_id == opt.id %}selected{% endif %}>{{ opt.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label small text-muted mb-1" for="fFrom">From</label>
+                <input type="date" class="form-control form-control-sm" id="fFrom" name="date_from"
+                       value="{{ flt.date_from.isoformat() if flt.date_from else '' }}">
+            </div>
+            <div>
+                <label class="form-label small text-muted mb-1" for="fTo">To</label>
+                <input type="date" class="form-control form-control-sm" id="fTo" name="date_to"
+                       value="{{ flt.date_to.isoformat() if flt.date_to else '' }}">
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i>Apply</button>
+                <a href="{{ url_for('hdc_project_costs', pid=p.id, view=flt.view) }}"
+                   class="btn btn-outline-secondary btn-sm">Clear</a>
+            </div>
+        </form>
+    </div>
+</div></div>
+
+{# ---------- VIEW: BY ITEM ---------- #}
+{% if item_view %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0">By item — what the project actually consumed</h5>
+    <span class="text-muted small">{{ item_view.item_count }} item(s) · click a row to see its entries</span>
+</div>
+
+<div class="card hdc-card">
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Category</th>
+                    <th>Unit</th>
+                    <th class="text-end">Qty</th>
+                    <th class="text-end">Rate (avg)</th>
+                    <th class="text-end">Amount</th>
+                    <th style="min-width:120px;">% of cost</th>
+                    <th>Stages</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for it in item_view.rows %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('hdc_project_costs', pid=p.id, **qs_with(view='item', item=it.key)) }}"
+                           class="text-decoration-none fw-semibold">{{ it.name }}</a>
+                        {% if it.entry_count > 1 %}
+                        <span class="badge bg-light text-muted ms-1">{{ it.entry_count }} entries</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ it.head_label }}</td>
+                    <td class="small text-muted">{{ it.unit or '—' }}</td>
+                    <td class="text-end">{{ '{:,.2f}'.format(it.quantity) if it.quantity else '—' }}</td>
+                    <td class="text-end">{{ '{:,.2f}'.format(it.avg_rate) if it.avg_rate is not none else '—' }}</td>
+                    <td class="text-end fw-semibold">{{ '{:,.0f}'.format(it.amount) }}</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="progress flex-grow-1" style="height:6px;min-width:52px;"
+                                 role="progressbar" aria-valuenow="{{ it.share_pct|round(1) }}"
+                                 aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar bg-success" style="width: {{ [it.share_pct, 100]|min }}%"></div>
+                            </div>
+                            <span class="small text-muted">{{ it.share_pct|round(1) }}%</span>
+                        </div>
+                    </td>
+                    <td class="small">
+                        {% for st in it.stages[:1] %}
+                        <span class="badge bg-light text-primary">{{ st.name }}</span>
+                        {% endfor %}
+                        {% if it.stage_count > 1 %}
+                        <span class="text-muted">+{{ it.stage_count - 1 }} more</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="table-light">
+                    <td colspan="5" class="fw-semibold">Total project cost</td>
+                    <td class="text-end fw-bold text-success fs-6">{{ '{:,.0f}'.format(item_view.grand_total) }}</td>
+                    <td colspan="2" class="small text-muted">
+                        {% for head, total in item_view.head_totals.items() %}
+                            {% if total %}{{ head_labels[head] }} {{ '{:,.0f}'.format(total) }}{% if not loop.last %} · {% endif %}{% endif %}
+                        {% endfor %}
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+{# ---------- drilled-in entries for one item ---------- #}
+{% if focused_item %}
+<div class="card hdc-card mt-3" id="item-entries">
+    <div class="card-header hdc-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <span class="fw-semibold">
+                <i class="fas fa-list me-2"></i>{{ focused_item.name }}
+                <span class="badge bg-light text-muted ms-1">{{ focused_item.head_label }}</span>
+            </span>
+            <div class="small text-muted mt-1">
+                {{ focused_item.entry_count }} entries ·
+                {% if focused_item.quantity %}{{ '{:,.2f}'.format(focused_item.quantity) }} {{ focused_item.unit }} · {% endif %}
+                PKR {{ '{:,.0f}'.format(focused_item.amount) }}
+            </div>
+        </div>
+        <a href="{{ url_for('hdc_project_costs', pid=p.id, **qs_with(item=None)) }}"
+           class="btn btn-outline-secondary btn-sm"><i class="fas fa-xmark me-1"></i>Close</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th><th>Stage</th><th>Source</th><th>Details</th>
+                    <th class="text-end">Qty</th><th class="text-end">Rate</th>
+                    <th class="text-end">Amount</th><th>Ref</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in item_rows %}
+                <tr>
+                    <td class="small text-nowrap">{{ r.dt.strftime('%d %b %Y') if r.dt else '—' }}</td>
+                    <td class="small">{{ r.stage_name }}</td>
+                    <td>{{ r.source }}</td>
+                    <td class="small text-muted">{{ r.details }}</td>
+                    <td class="text-end">{{ '{:,.2f}'.format(r.qty) if r.qty is not none else '—' }}</td>
+                    <td class="text-end">{{ '{:,.2f}'.format(r.rate) if r.rate is not none else '—' }}</td>
+                    <td class="text-end fw-semibold">{{ '{:,.0f}'.format(r.amount) }}</td>
+                    <td class="small text-muted">{{ r.ref }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="table-light">
+                    <td colspan="6" class="fw-semibold">Total for this item</td>
+                    <td class="text-end fw-bold text-success">{{ '{:,.0f}'.format(focused_item.amount) }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+
+{# ---------- VIEW: BY ENTRY ---------- #}
+{% if entries %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0">By entry — every cost line, newest first</h5>
+    <span class="text-muted small">{{ entries.entry_count }} entries ·
+        total {{ '{:,.0f}'.format(entries.grand_total) }}</span>
+</div>
+<div class="card hdc-card">
+    <div class="table-responsive">
+        <table class="table hdc-table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th><th>Category</th><th>Stage</th><th>Source</th>
+                    <th>Details</th><th class="text-end">Qty</th>
+                    <th class="text-end">Rate</th><th class="text-end">Amount</th>
+                    <th class="text-end">Running</th><th>Ref</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in entries.rows %}
+                <tr>
+                    <td class="small text-nowrap">{{ r.dt.strftime('%d %b %Y') if r.dt else '—' }}</td>
+                    <td class="small"><span class="badge bg-light text-muted">{{ r.head_label }}</span></td>
+                    <td class="small">{{ r.stage_name }}</td>
+                    <td>{{ r.source }}</td>
+                    <td class="small text-muted">{{ r.details }}</td>
+                    <td class="text-end">{{ '{:,.2f}'.format(r.qty) if r.qty is not none else '—' }}</td>
+                    <td class="text-end">{{ '{:,.2f}'.format(r.rate) if r.rate is not none else '—' }}</td>
+                    <td class="text-end fw-semibold">{{ '{:,.0f}'.format(r.amount) }}</td>
+                    <td class="text-end small text-muted">{{ '{:,.0f}'.format(r.running_total) }}</td>
+                    <td class="small text-muted">{{ r.ref }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="10" class="text-center text-muted py-4">No cost entries for this filter.</td></tr>
+            {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="table-light">
+                    <td colspan="7" class="fw-semibold">Total</td>
+                    <td class="text-end fw-bold text-success">{{ '{:,.0f}'.format(entries.grand_total) }}</td>
+                    <td colspan="2"></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{# ---------- VIEW: BY STAGE (expand and view) ---------- #}
+{% if stages %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0">By stage — expand a stage to see what it consumed</h5>
+    <button type="button" class="btn btn-sm btn-outline-secondary"
+            data-hdc-collapse-group=".pc-stage-panel"
+            data-expand-label="Expand all" data-collapse-label="Collapse all">
+        <i class="fas fa-angles-down me-1" data-hdc-collapse-icon aria-hidden="true"></i>
+        <span data-hdc-collapse-label>Expand all</span>
+    </button>
+</div>
+
+<div class="accordion" id="pc-stages">
+{% for st in stages.stages %}
+    <div class="card hdc-card mb-2">
+        <div class="card-body py-2">
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        data-bs-toggle="collapse" data-bs-target="#pc-stage-{{ st.id }}"
+                        aria-expanded="false" aria-controls="pc-stage-{{ st.id }}">
+                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                    <span class="visually-hidden">Expand {{ st.name }}</span>
+                </button>
+                <div>
+                    <div class="fw-semibold">{{ st.name }}
+                        {% if st.status %}<span class="badge bg-light text-muted ms-1">{{ st.status }}</span>{% endif %}
+                    </div>
+                    <div class="small text-muted">
+                        {{ st.item_count }} item(s) · {{ st.entry_count }} entries ·
+                        {{ st.progress|round(0) }}% complete
+                    </div>
+                </div>
+                <div class="ms-auto d-flex flex-wrap gap-3 small">
+                    {% for head in ('labour', 'material', 'expense', 'subcontract') %}
+                    {% set val = st.head_totals[head] %}
+                    {% if val %}
+                    <div><span class="text-muted d-block">{{ head_labels[head] }}</span>
+                        <span class="fw-semibold">{{ '{:,.0f}'.format(val) }}</span></div>
+                    {% endif %}
+                    {% endfor %}
+                    <div><span class="text-muted d-block">Total</span>
+                        <span class="fw-bold text-success">{{ '{:,.0f}'.format(st.total) }}</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="collapse pc-stage-panel" id="pc-stage-{{ st.id }}">
+            <div class="table-responsive border-top">
+                <table class="table hdc-table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Item</th><th>Category</th><th>Unit</th>
+                            <th class="text-end">Qty</th><th class="text-end">Rate (avg)</th>
+                            <th class="text-end">Amount</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for it in st.rows %}
+                        <tr>
+                            <td class="fw-semibold">{{ it.name }}
+                                {% if it.entry_count > 1 %}
+                                <span class="badge bg-light text-muted ms-1">{{ it.entry_count }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted">{{ it.head_label }}</td>
+                            <td class="small text-muted">{{ it.unit or '—' }}</td>
+                            <td class="text-end">{{ '{:,.2f}'.format(it.quantity) if it.quantity else '—' }}</td>
+                            <td class="text-end">{{ '{:,.2f}'.format(it.avg_rate) if it.avg_rate is not none else '—' }}</td>
+                            <td class="text-end fw-semibold">{{ '{:,.0f}'.format(it.amount) }}</td>
+                            <td class="text-end">
+                                <a class="small text-decoration-none"
+                                   href="{{ url_for('hdc_project_costs', pid=p.id, **qs_with(view='entry', stage_id=st.id, head=it.head)) }}">
+                                    entries ›
+                                </a>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="7" class="text-center text-muted py-3">
+                            No cost recorded against this stage yet.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+{% endfor %}
+</div>
+
+{# ---------- totals ---------- #}
+<div class="card hdc-card mt-2"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="fw-semibold">Project total (all stages)</div>
+    <div class="d-flex flex-wrap gap-4 align-items-center">
+        <span class="text-muted small">{{ stages.stage_count }} stage(s)</span>
+        {% if stages.unassigned_total %}
+        <span class="small text-warning">
+            <i class="fas fa-circle-info me-1"></i>
+            {{ '{:,.0f}'.format(stages.unassigned_total) }} not assigned to a stage
+            ({{ stages.unassigned_count }} entr{{ 'y' if stages.unassigned_count == 1 else 'ies' }})
+        </span>
+        {% endif %}
+        <span class="h5 mb-0 text-success fw-bold">{{ '{:,.0f}'.format(stages.project_total) }}</span>
+    </div>
+</div></div>
+{% endif %}
+
+{# ---------- the honesty note ---------- #}
+<div class="alert alert-light border mt-3 small text-muted mb-0">
+    <i class="fas fa-circle-info me-1"></i>{{ summary.material_scope_note }}
+</div>
+{% endblock %}

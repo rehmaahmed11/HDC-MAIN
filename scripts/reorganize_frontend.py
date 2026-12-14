@@ -31,6 +31,7 @@ DOMAIN_OF = {
     "dashboard": ["dashboard.html", "workflow_guide.html", "kpi_detail.html"],
     "projects": ["projects.html", "add_project.html", "edit_project.html",
                  "project_detail.html", "project_report_print.html",
+                 "project_costs.html",
                  "stage_form.html", "stage_ledger.html",
                  "stage_library.html", "stage_overview.html",
                  "_stage_subcontractor_picker.html"],
