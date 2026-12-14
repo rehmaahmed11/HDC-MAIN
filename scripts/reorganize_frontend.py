@@ -86,7 +86,7 @@ DOMAIN_OF = {
     "shared_expenses": ["_nav.html", "expense_detail.html", "expense_form.html",
                         "ledger.html", "parties.html", "report.html",
                         "settlements.html"],
-    "reports": ["reports.html", "reports_glance.html"],
+    "reports": ["reports.html", "reports_glance.html", "financial_position.html"],
     "users": ["users.html", "event_recorder.html",
               "_permission_editor.html", "_record_access_editor.html"],
     "accounts": ["accounts.html", "account_ledger.html",

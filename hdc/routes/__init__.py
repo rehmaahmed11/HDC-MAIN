@@ -11,6 +11,7 @@ from hdc.routes.cashflow_register import register as _register_cashflow_register
 from hdc.routes.dashboard import register as _register_dashboard
 from hdc.routes.estimation import register as _register_estimation
 from hdc.routes.expenses import register as _register_expenses
+from hdc.routes.financial_position import register as _register_financial_position
 from hdc.routes.labour_card import register as _register_labour_card
 from hdc.routes.loans import register as _register_loans
 from hdc.routes.materials import register as _register_materials
@@ -45,6 +46,7 @@ def register_all(app):
     _register_dashboard(app)
     _register_estimation(app)
     _register_expenses(app)
+    _register_financial_position(app)
     _register_labour_card(app)
     _register_loans(app)
     _register_materials(app)

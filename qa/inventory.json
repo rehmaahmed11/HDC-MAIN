@@ -3230,6 +3230,26 @@
   {
    "access": "read",
    "declared": false,
+   "endpoint": "hdc_financial_position",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "path": "/hdc/reports/position"
+  },
+  {
+   "access": "read",
+   "declared": false,
+   "endpoint": "hdc_financial_position_csv",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "path": "/hdc/reports/position.csv"
+  },
+  {
+   "access": "read",
+   "declared": false,
    "endpoint": "hdc_project_report_csv",
    "methods": [
     "GET"
@@ -4775,6 +4795,11 @@
    "name": "hdc/purchase/purchase_v2_usage.html"
   },
   {
+   "bytes": 14814,
+   "lines": 311,
+   "name": "hdc/reports/financial_position.html"
+  },
+  {
    "bytes": 40067,
    "lines": 700,
    "name": "hdc/reports/reports.html"
@@ -5089,9 +5114,9 @@
   "models": 92,
   "mutating_routes": 200,
   "oversized_functions": 27,
-  "routes": 337,
-  "template_lines": 36535,
-  "templates": 145,
+  "routes": 339,
+  "template_lines": 36846,
+  "templates": 146,
   "write_routes": 194
  }
 }

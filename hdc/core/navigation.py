@@ -148,6 +148,9 @@ NAV_SECTIONS = (
             {'label': 'Glance Report', 'icon': 'fa-gauge-high',
              'endpoint': 'hdc_reports_glance',
              'match': ('/hdc/reports/glance',)},
+            {'label': 'Financial Position', 'icon': 'fa-scale-balanced',
+             'endpoint': 'hdc_financial_position',
+             'match': ('/hdc/reports/position',)},
         ),
     },
     {
