@@ -145,6 +145,29 @@ class PurchaseBatchEntryTest(IsolatedAppTest):
             self.assertEqual(len(rows), 2)
             self.assertEqual([r.cost for r in rows], [3000.0, 2000.0])
 
+    def test_delivery_shared_header_with_multiple_material_items(self):
+        resp = self.client.post(
+            '/hdc/purchase-v2/delivered',
+            data={
+                '_csrf_token': self.token,
+                'item_purchase_id[]': [str(self.po_id), str(self.po_id)],
+                'item_quantity[]': ['2', '3'],
+                'project_id': str(self.proj_id),
+                'stage_id': str(self.stage_id),
+                'date': '2026-01-12',
+                'delivery_person': 'Driver A',
+                'notes': 'shared note',
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('2 deliveries recorded successfully.', resp.get_data(as_text=True))
+        with self.app.app_context():
+            rows = Delivery.query.filter_by(is_void=False).order_by(Delivery.id).all()
+            self.assertEqual(len(rows), 2)
+            self.assertEqual([r.project_id for r in rows], [self.proj_id, self.proj_id])
+            self.assertEqual([r.delivery_person for r in rows], ['Driver A', 'Driver A'])
+
     def test_templates_render_add_item_controls(self):
         del_html = self.client.get('/hdc/purchase-v2/delivered').get_data(as_text=True)
         self.assertIn('id="addDeliveryItem"', del_html)

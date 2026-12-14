@@ -42,16 +42,16 @@
            core/dialog.js (see the rules at the bottom of this block). #}
         <form method="POST" id="deliveryForm" data-hdc-dialog>
             <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="small text-muted">Add one or more delivery items to record together.</span>
+                <span class="small text-muted">Add one or more material items for this delivery.</span>
                 <button type="button" class="btn btn-sm btn-outline-success" id="addDeliveryItem">
                     <i class="fas fa-plus me-1"></i>Add item
                 </button>
             </div>
 
-            <div id="deliveryItems" class="vstack gap-3 mb-3">
-            <div class="delivery-item border rounded p-3 bg-light">
-            <!-- Step 1: Material + PO -->
-            <div class="row g-3 mb-3">
+            <div id="deliveryItems" class="vstack gap-2 mb-3">
+            <div class="delivery-item border rounded p-2 bg-light">
+            <!-- Step 1: Material + PO + Quantity -->
+            <div class="row g-2 align-items-end">
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">
                         <span class="badge bg-secondary me-1">1</span>
@@ -70,7 +70,7 @@
                     <div class="form-text text-muted delivery-material-hint" id="deliveryMaterialHint">Select a material to see available purchase orders</div>
                 </div>
 
-                <div class="col-md-5">
+                <div class="col-md-4">
                     <label class="form-label fw-semibold">
                         <span class="badge bg-secondary me-1">2</span>
                         Purchase Order <span class="text-danger">*</span>
@@ -105,16 +105,24 @@
                     </div>
                     <div class="form-text text-danger d-none delivery-qty-error" id="deliveryQtyError">Exceeds remaining stock.</div>
                 </div>
+
+                <div class="col-md-1 text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm remove-delivery-item" title="Remove item" disabled>
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+            </div>
             </div>
 
-            <!-- Step 2: Project + Stage -->
+            <!-- Step 2: Shared Project + Stage + Date -->
             <div class="row g-3 mb-3">
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">
                         <span class="badge bg-secondary me-1">4</span>
                         Project <span class="text-danger">*</span>
                     </label>
-                    <select name="item_project_id[]" class="form-select delivery-project-select" id="deliveryProjectSelect" required data-hdc-dialog-skip="true"
+                    <select name="project_id" class="form-select delivery-project-select" id="deliveryProjectSelect" required
                             onchange="filterStages(this)">
                         <option value="">Select project</option>
                         {% for p in projects %}
@@ -128,7 +136,7 @@
                         <span class="badge bg-secondary me-1">5</span>
                         Stage <span class="text-muted fw-normal small">(optional)</span>
                     </label>
-                    <select name="item_stage_id[]" class="form-select delivery-stage-select" id="deliveryStageSelect">
+                    <select name="stage_id" class="form-select delivery-stage-select" id="deliveryStageSelect">
                         <option value="">No specific stage</option>
                         {% for s in stages %}
                         <option value="{{ s.id }}" data-project="{{ s.project_id }}">
@@ -143,33 +151,25 @@
                         <span class="badge bg-secondary me-1">6</span>
                         Date
                     </label>
-                    <input type="date" name="item_date[]" class="form-control delivery-date-input" value="{{ today }}">
+                    <input type="date" name="date" class="form-control delivery-date-input" value="{{ today }}">
                 </div>
             </div>
 
-            <!-- Step 3: Extra details -->
+            <!-- Step 3: Shared Extra details -->
             <div class="row g-3 align-items-end">
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Delivery Person</label>
-                    <input name="item_delivery_person[]" class="form-control delivery-person-input" placeholder="Driver / transporter">
+                    <input name="delivery_person" class="form-control delivery-person-input" placeholder="Driver / transporter">
                 </div>
-                <div class="col-md-7">
+                <div class="col-md-5">
                     <label class="form-label fw-semibold">Notes</label>
-                    <input name="item_notes[]" class="form-control delivery-notes-input" placeholder="Optional notes">
+                    <input name="notes" class="form-control delivery-notes-input" placeholder="Optional notes">
                 </div>
-                <div class="col-md-1 text-end">
-                    <button type="button" class="btn btn-outline-danger btn-sm remove-delivery-item" title="Remove item" disabled>
-                        <i class="fas fa-trash"></i>
+                <div class="col-md-3">
+                    <button class="btn btn-mint w-100" type="submit" id="deliverySubmitBtn">
+                        <i class="fas fa-truck me-1"></i>Record Delivery
                     </button>
                 </div>
-            </div>
-            </div>
-            </div>
-
-            <div class="d-flex justify-content-end">
-                <button class="btn btn-mint px-4" type="submit" id="deliverySubmitBtn">
-                    <i class="fas fa-truck me-1"></i>Record Delivery
-                </button>
             </div>
 
         </form>
@@ -792,18 +792,14 @@
     };
 
     // ── stage filtering by project ─────────────────────────────────────────
-    window.filterStages = function (el) {
-        var row = rowEl(el);
-        if (!row) return;
-        var rProjectSel = row.querySelector('.delivery-project-select');
-        var rStageSel   = row.querySelector('.delivery-stage-select');
-        if (!rProjectSel || !rStageSel) return;
-        var pid = rProjectSel.value;
-        Array.from(rStageSel.options).forEach(function (opt) {
+    window.filterStages = function () {
+        if (!projectSel || !stageSel) return;
+        var pid = projectSel.value;
+        Array.from(stageSel.options).forEach(function (opt) {
             if (!opt.value) return;
             var ok = !pid || opt.getAttribute('data-project') === pid;
             opt.style.display = ok ? '' : 'none';
-            if (!ok && opt.selected) rStageSel.value = '';
+            if (!ok && opt.selected) stageSel.value = '';
         });
     };
 
@@ -1003,9 +999,8 @@
             var rows = deliveryItemsWrap ? Array.from(deliveryItemsWrap.querySelectorAll('.delivery-item')) : [];
             var activeRows = rows.filter(function (r) {
                 var po = r.querySelector('.delivery-purchase-select');
-                var proj = r.querySelector('.delivery-project-select');
                 var qty = r.querySelector('.delivery-qty-input');
-                return (po && po.value) || (proj && proj.value) || (qty && qty.value && qty.value.trim());
+                return (po && po.value) || (qty && qty.value && qty.value.trim());
             });
             if (!activeRows.length) {
                 var firstMat = rows[0] && rows[0].querySelector('.delivery-material-filter');
@@ -1019,12 +1014,15 @@
                 });
                 return problems;
             }
+            if (!projectSel || !projectSel.value) {
+                problems.push({ message: 'Select the project for this delivery.', focus: projectSel });
+                return problems;
+            }
             var usedByPo = {};
             activeRows.forEach(function (r, idx) {
                 var prefix = activeRows.length > 1 ? 'Item ' + (idx + 1) + ': ' : '';
                 var rMat = r.querySelector('.delivery-material-filter');
                 var rPo = r.querySelector('.delivery-purchase-select');
-                var rProj = r.querySelector('.delivery-project-select');
                 var rQty = r.querySelector('.delivery-qty-input');
                 if (!rPo || !rPo.value) {
                     var waitMat = rMat && !rMat.value;
@@ -1034,10 +1032,6 @@
                             : 'Select the purchase order this material was delivered against.'),
                         focus: waitMat ? rMat : rPo
                     });
-                    return;
-                }
-                if (!rProj || !rProj.value) {
-                    problems.push({ message: prefix + 'Select the project for this delivery.', focus: rProj });
                     return;
                 }
                 var opt = rPo.options[rPo.selectedIndex];

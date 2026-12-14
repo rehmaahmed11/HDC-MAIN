@@ -16,7 +16,7 @@ from hdc.utils.format import _flt, _parse_date
 
 
 def _padded_lists(form, field_specs):
-    """Extract parallel lists from form with scalar fallback, padded to max length."""
+    """Extract parallel lists from form with scalar fallback, broadcasting length-1 shared fields."""
     lists = []
     for names in field_specs:
         vals = []
@@ -26,7 +26,13 @@ def _padded_lists(form, field_specs):
                 break
         lists.append(vals)
     max_len = max((len(v) for v in lists), default=0)
-    return [v + [''] * (max_len - len(v)) for v in lists], max_len
+    out = []
+    for v in lists:
+        if len(v) == 1 and max_len > 1:
+            out.append(v * max_len)
+        else:
+            out.append(v + [''] * (max_len - len(v)))
+    return out, max_len
 
 
 def record_deliveries_batch(form, current_user):

@@ -34,8 +34,27 @@
             </div>
             <div class="card-body" data-hdc-entry-body>
                 <form method="POST" id="usageV2Form" data-hdc-dialog>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
+                        <select name="project_id" class="form-select usage-project-select" id="usageV2ProjectSelect" required>
+                            <option value="">Select project</option>
+                            {% for p in projects %}
+                            <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Stage <span class="text-danger">*</span></label>
+                        <select name="stage_id" class="form-select usage-stage-select" id="usageV2StageSelect" required>
+                            <option value="">Select stage</option>
+                            {% for s in stages %}
+                            <option value="{{ s.id }}" data-project="{{ s.project_id }}">{{ s.project.name }} &rarr; {{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small text-muted">Add one or more usage items.</span>
+                        <span class="small text-muted">Material items</span>
                         <button type="button" class="btn btn-sm btn-outline-success" id="addUsageItem">
                             <i class="fas fa-plus me-1"></i>Add item
                         </button>
@@ -55,49 +74,32 @@
                         <div class="form-text usage-available-text" id="usageV2AvailableText">Available: —</div>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
-                        <select name="item_project_id[]" class="form-select usage-project-select" id="usageV2ProjectSelect" required data-hdc-dialog-skip="true">
-                            <option value="">Select project</option>
-                            {% for p in projects %}
-                            <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label fw-semibold">Stage <span class="text-danger">*</span></label>
-                        <select name="item_stage_id[]" class="form-select usage-stage-select" id="usageV2StageSelect" required data-hdc-dialog-skip="true">
-                            <option value="">Select stage</option>
-                            {% for s in stages %}
-                            <option value="{{ s.id }}" data-project="{{ s.project_id }}">{{ s.project.name }} &rarr; {{ s.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-2">
                         <label class="form-label fw-semibold">Purchase Order <span class="text-danger">*</span></label>
                         <select name="item_purchase_id[]" class="form-select usage-purchase-select" id="usageV2PurchaseSelect" required data-hdc-dialog-skip="true">
                             <option value="">Select material and project first</option>
                         </select>
                         <div class="form-text usage-po-text" id="usageV2POText">PO details: —</div>
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label fw-semibold">Quantity <span class="text-danger">*</span></label>
-                        <input type="number" min="0.01" step="0.01" name="item_quantity[]" id="usageV2QtyInput" class="form-control usage-qty-input" required data-hdc-dialog-skip="true">
-                        <div class="form-text text-danger d-none usage-qty-error" id="usageV2QtyError">Exceeds available stock.</div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label fw-semibold">Date</label>
-                        <input type="date" name="item_date[]" class="form-control usage-date-input" value="{{ today }}">
-                    </div>
                     <div class="d-flex gap-2 align-items-end">
                         <div class="flex-grow-1">
-                            <label class="form-label fw-semibold">Notes</label>
-                            <input type="text" name="item_notes[]" class="form-control usage-notes-input" placeholder="Optional notes">
+                            <label class="form-label fw-semibold">Quantity <span class="text-danger">*</span></label>
+                            <input type="number" min="0.01" step="0.01" name="item_quantity[]" id="usageV2QtyInput" class="form-control usage-qty-input" required data-hdc-dialog-skip="true">
+                            <div class="form-text text-danger d-none usage-qty-error" id="usageV2QtyError">Exceeds available stock.</div>
                         </div>
                         <button type="button" class="btn btn-outline-danger btn-sm remove-usage-item" title="Remove item" disabled>
                             <i class="fas fa-trash"></i>
                         </button>
                     </div>
                     </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Date</label>
+                        <input type="date" name="date" class="form-control usage-date-input" value="{{ today }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Notes</label>
+                        <input type="text" name="notes" class="form-control usage-notes-input" placeholder="Optional notes">
                     </div>
                     <button type="submit" class="btn btn-mint w-100">
                         <i class="fas fa-save me-1"></i>Record Usage
@@ -367,31 +369,30 @@
 {% block extra_js %}
 <script>
 (function () {
+    var projSel = document.getElementById('usageV2ProjectSelect');
+    var stageSel = document.getElementById('usageV2StageSelect');
     var usageItemsWrap = document.getElementById('usageItems');
     var addUsageBtn = document.getElementById('addUsageItem');
 
     function rowFields(row) {
         return {
-            matSel:   row.querySelector('.usage-material-select'),
-            projSel:  row.querySelector('.usage-project-select'),
-            stageSel: row.querySelector('.usage-stage-select'),
-            poSel:    row.querySelector('.usage-purchase-select'),
-            qtyIn:    row.querySelector('.usage-qty-input'),
-            avText:   row.querySelector('.usage-available-text'),
-            poText:   row.querySelector('.usage-po-text'),
-            qtyErr:   row.querySelector('.usage-qty-error')
+            matSel: row.querySelector('.usage-material-select'),
+            poSel:  row.querySelector('.usage-purchase-select'),
+            qtyIn:  row.querySelector('.usage-qty-input'),
+            avText: row.querySelector('.usage-available-text'),
+            poText: row.querySelector('.usage-po-text'),
+            qtyErr: row.querySelector('.usage-qty-error')
         };
     }
 
-    function filterStages(row) {
-        var f = rowFields(row);
-        if (!f.projSel || !f.stageSel) return;
-        var pid = f.projSel.value;
-        Array.from(f.stageSel.options).forEach(function (opt) {
+    function filterStages() {
+        if (!projSel || !stageSel) return;
+        var pid = projSel.value;
+        Array.from(stageSel.options).forEach(function (opt) {
             if (!opt.value) return;
             var ok = !pid || opt.getAttribute('data-project') === pid;
             opt.style.display = ok ? '' : 'none';
-            if (!ok && opt.selected) f.stageSel.value = '';
+            if (!ok && opt.selected) stageSel.value = '';
         });
     }
     function selectedPORemaining(row) {
@@ -461,8 +462,8 @@
     function refreshPOs(row) {
         var f = rowFields(row);
         var mid = f.matSel ? f.matSel.value : '';
-        var pid = f.projSel ? f.projSel.value : '';
-        var sid = f.stageSel ? f.stageSel.value : '';
+        var pid = projSel ? projSel.value : '';
+        var sid = stageSel ? stageSel.value : '';
         if (!mid || !pid || !sid) {
             rebuildPOOptions(row, []);
             if (f.poSel && f.poSel.options && f.poSel.options.length) {
@@ -490,14 +491,20 @@
 
     function bindUsageRow(row) {
         var f = rowFields(row);
-        if (f.projSel)  f.projSel.addEventListener('change',  function(){ filterStages(row); refreshPOs(row); });
-        if (f.stageSel) f.stageSel.addEventListener('change', function(){ refreshPOs(row); });
         if (f.matSel)   f.matSel.addEventListener('change',   function(){ refreshPOs(row); });
         if (f.poSel)    f.poSel.addEventListener('change',    function(){ renderPOHint(row); renderAvail(row, selectedPORemaining(row)); });
         if (f.qtyIn)    f.qtyIn.addEventListener('input',     function(){ renderAvail(row, selectedPORemaining(row)); });
-        filterStages(row);
         refreshPOs(row);
     }
+
+    function refreshAllPOs() {
+        if (!usageItemsWrap) return;
+        usageItemsWrap.querySelectorAll('.usage-item').forEach(refreshPOs);
+    }
+
+    if (projSel)  projSel.addEventListener('change',  function(){ filterStages(); refreshAllPOs(); });
+    if (stageSel) stageSel.addEventListener('change', refreshAllPOs);
+    filterStages();
 
     function updateUsageRemoveButtons() {
         if (!usageItemsWrap) return;
