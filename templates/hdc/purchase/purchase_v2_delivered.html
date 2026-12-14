@@ -22,27 +22,63 @@
 </div>
 
 <!-- Record Delivery Card -->
-<div class="card hdc-card hdc-entry-drawer mb-4" data-hdc-entry-drawer="purchase-delivery">
-    <div class="card-header hdc-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span><i class="fas fa-truck-fast me-2"></i>Record Delivery</span>
-        <div class="d-flex align-items-center gap-1">
-            <a href="#deliveryFilterForm" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Jump to Delivery Register">
-                <i class="fas fa-arrow-down me-1"></i>Register
-            </a>
-            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-hdc-entry-pin title="Keep form open while filtering" aria-label="Keep form open while filtering" aria-pressed="false">
-                <i class="fas fa-thumbtack"></i>
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-hdc-entry-toggle aria-expanded="true" aria-label="Toggle entry form">
-                <i class="fas fa-chevron-up me-1"></i><span data-hdc-entry-toggle-label>Hide form</span>
-            </button>
-        </div>
-    </div>
-    <div class="card-body" data-hdc-entry-body>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <button type="button" class="btn btn-mint" data-bs-toggle="modal" data-bs-target="#recordDeliveryModal">
+        <i class="fas fa-truck-fast me-1"></i>Record Delivery
+    </button>
+    <a href="#deliveryFilterForm" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-down me-1"></i>Jump to Register
+    </a>
+</div>
+
+<div class="modal fade" id="recordDeliveryModal" tabindex="-1" aria-labelledby="recordDeliveryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="recordDeliveryModalLabel">
+                    <i class="fas fa-truck-fast me-2"></i>Record Delivery
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
         {# data-hdc-dialog: the save is validated and then confirmed by
            core/dialog.js (see the rules at the bottom of this block). #}
         <form method="POST" id="deliveryForm" data-hdc-dialog>
+            <!-- Shared Delivery Details -->
+            <div class="row g-3 mb-3 pb-3 border-bottom">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
+                    <select name="project_id" class="form-select delivery-project-select" id="deliveryProjectSelect" required
+                            onchange="filterStages(this)">
+                        <option value="">Select project</option>
+                        {% for p in projects %}
+                        <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Stage <span class="text-muted fw-normal small">(optional)</span></label>
+                    <select name="stage_id" class="form-select delivery-stage-select" id="deliveryStageSelect">
+                        <option value="">No specific stage</option>
+                        {% for s in stages %}
+                        <option value="{{ s.id }}" data-project="{{ s.project_id }}">
+                            {{ s.project.name if s.project else '' }} &rarr; {{ s.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Date</label>
+                    <input type="date" name="date" class="form-control delivery-date-input" value="{{ today }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Delivery Person</label>
+                    <input name="delivery_person" class="form-control delivery-person-input" placeholder="Driver / transporter">
+                </div>
+            </div>
+
             <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="small text-muted">Add one or more material items for this delivery.</span>
+                <span class="fw-semibold small text-muted text-uppercase">Material Items</span>
                 <button type="button" class="btn btn-sm btn-outline-success" id="addDeliveryItem">
                     <i class="fas fa-plus me-1"></i>Add item
                 </button>
@@ -50,13 +86,9 @@
 
             <div id="deliveryItems" class="vstack gap-2 mb-3">
             <div class="delivery-item border rounded p-2 bg-light">
-            <!-- Step 1: Material + PO + Quantity -->
             <div class="row g-2 align-items-end">
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">
-                        <span class="badge bg-secondary me-1">1</span>
-                        Material <span class="text-danger">*</span>
-                    </label>
+                    <label class="form-label fw-semibold small mb-1">Material <span class="text-danger">*</span></label>
                     <select id="deliveryMaterialFilter" class="form-select delivery-material-filter" onchange="filterPOsByMaterial(this)">
                         <option value="">— Select a material —</option>
                         {% for m in all_materials %}
@@ -67,12 +99,11 @@
                         </option>
                         {% endfor %}
                     </select>
-                    <div class="form-text text-muted delivery-material-hint" id="deliveryMaterialHint">Select a material to see available purchase orders</div>
+                    <div class="form-text text-muted delivery-material-hint" id="deliveryMaterialHint">Select a material</div>
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">
-                        <span class="badge bg-secondary me-1">2</span>
+                    <label class="form-label fw-semibold small mb-1">
                         Purchase Order <span class="text-danger">*</span>
                         <span class="text-muted small fw-normal delivery-po-count-badge" id="deliveryPOCountBadge"></span>
                     </label>
@@ -93,10 +124,7 @@
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label fw-semibold">
-                        <span class="badge bg-secondary me-1">3</span>
-                        Quantity <span class="text-danger">*</span>
-                    </label>
+                    <label class="form-label fw-semibold small mb-1">Quantity <span class="text-danger">*</span></label>
                     <div class="input-group">
                         <input type="number" min="0.01" step="0.01" name="item_quantity[]"
                                id="deliveryQtyInput" class="form-control delivery-qty-input" required data-hdc-dialog-skip="true"
@@ -115,53 +143,8 @@
             </div>
             </div>
 
-            <!-- Step 2: Shared Project + Stage + Date -->
-            <div class="row g-3 mb-3">
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">
-                        <span class="badge bg-secondary me-1">4</span>
-                        Project <span class="text-danger">*</span>
-                    </label>
-                    <select name="project_id" class="form-select delivery-project-select" id="deliveryProjectSelect" required
-                            onchange="filterStages(this)">
-                        <option value="">Select project</option>
-                        {% for p in projects %}
-                        <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">
-                        <span class="badge bg-secondary me-1">5</span>
-                        Stage <span class="text-muted fw-normal small">(optional)</span>
-                    </label>
-                    <select name="stage_id" class="form-select delivery-stage-select" id="deliveryStageSelect">
-                        <option value="">No specific stage</option>
-                        {% for s in stages %}
-                        <option value="{{ s.id }}" data-project="{{ s.project_id }}">
-                            {{ s.project.name if s.project else '' }} &rarr; {{ s.name }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">
-                        <span class="badge bg-secondary me-1">6</span>
-                        Date
-                    </label>
-                    <input type="date" name="date" class="form-control delivery-date-input" value="{{ today }}">
-                </div>
-            </div>
-
-            <!-- Step 3: Shared Extra details -->
-            <div class="row g-3 align-items-end">
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold">Delivery Person</label>
-                    <input name="delivery_person" class="form-control delivery-person-input" placeholder="Driver / transporter">
-                </div>
-                <div class="col-md-5">
+            <div class="row g-3 align-items-end pt-2 border-top">
+                <div class="col-md-9">
                     <label class="form-label fw-semibold">Notes</label>
                     <input name="notes" class="form-control delivery-notes-input" placeholder="Optional notes">
                 </div>
@@ -173,6 +156,8 @@
             </div>
 
         </form>
+            </div>
+        </div>
     </div>
 </div>
 
