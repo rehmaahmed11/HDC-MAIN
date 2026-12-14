@@ -121,6 +121,10 @@
    "path": "hdc/js/pages/tool_audit.js"
   },
   {
+   "bytes": 25417,
+   "path": "hdc/js/pages/tool_inventory.js"
+  },
+  {
    "bytes": 12756,
    "path": "hdc/js/pages/tool_photos.js"
   },
@@ -345,7 +349,8 @@
   "HDC_LOGIN_WINDOW_SECONDS",
   "HDC_PASSWORD_VAULT_KEY",
   "HDC_ROUTE_ACCESS_ENFORCE",
-  "HDC_SECRET_KEY"
+  "HDC_SECRET_KEY",
+  "HDC_VERSION"
  ],
  "js": [
   {
@@ -419,6 +424,10 @@
   {
    "lines": 156,
    "path": "pages/tool_audit.js"
+  },
+  {
+   "lines": 523,
+   "path": "pages/tool_inventory.js"
   },
   {
    "lines": 288,
@@ -2729,6 +2738,26 @@
    "path": "/hdc/projects/<int:pid>/bulk_stages"
   },
   {
+   "access": "read",
+   "declared": false,
+   "endpoint": "hdc_project_costs",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "path": "/hdc/projects/<int:pid>/costs"
+  },
+  {
+   "access": "read",
+   "declared": false,
+   "endpoint": "hdc_project_costs_csv",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "path": "/hdc/projects/<int:pid>/costs.csv"
+  },
+  {
    "access": "write",
    "declared": true,
    "endpoint": "hdc_edit_project",
@@ -4284,6 +4313,16 @@
    "path": "/hdc_static/<path:filename>"
   },
   {
+   "access": "public",
+   "declared": true,
+   "endpoint": "hdc_healthz",
+   "methods": [
+    "GET"
+   ],
+   "mutating": false,
+   "path": "/healthz"
+  },
+  {
    "access": "read",
    "declared": false,
    "endpoint": "hdc_project_estimation",
@@ -4636,8 +4675,13 @@
    "name": "hdc/projects/edit_project.html"
   },
   {
-   "bytes": 63552,
-   "lines": 971,
+   "bytes": 21778,
+   "lines": 434,
+   "name": "hdc/projects/project_costs.html"
+  },
+  {
+   "bytes": 63750,
+   "lines": 974,
    "name": "hdc/projects/project_detail.html"
   },
   {
@@ -4646,8 +4690,8 @@
    "name": "hdc/projects/project_report_print.html"
   },
   {
-   "bytes": 4275,
-   "lines": 64,
+   "bytes": 4519,
+   "lines": 65,
    "name": "hdc/projects/projects.html"
   },
   {
@@ -4776,7 +4820,7 @@
    "name": "hdc/shared/_ui.html"
   },
   {
-   "bytes": 22327,
+   "bytes": 22403,
    "lines": 398,
    "name": "hdc/shared/base.html"
   },
@@ -4921,8 +4965,8 @@
    "name": "hdc/tool_rental/tool_glance.html"
   },
   {
-   "bytes": 65808,
-   "lines": 1037,
+   "bytes": 41219,
+   "lines": 528,
    "name": "hdc/tool_rental/tool_inventory.html"
   },
   {
@@ -5037,17 +5081,17 @@
   }
  ],
  "totals": {
-  "asset_bytes": 2601160,
-  "assets": 79,
-  "declared_routes": 203,
-  "env_vars": 28,
-  "js_files": 21,
+  "asset_bytes": 2626577,
+  "assets": 80,
+  "declared_routes": 204,
+  "env_vars": 29,
+  "js_files": 22,
   "models": 92,
   "mutating_routes": 200,
   "oversized_functions": 27,
-  "routes": 334,
-  "template_lines": 36606,
-  "templates": 144,
+  "routes": 337,
+  "template_lines": 36535,
+  "templates": 145,
   "write_routes": 194
  }
 }

@@ -17,6 +17,7 @@ from hdc.routes.materials import register as _register_materials
 from hdc.routes.office import register as _register_office
 from hdc.routes.parties import register as _register_parties
 from hdc.routes.payroll import register as _register_payroll
+from hdc.routes.project_costs import register as _register_project_costs
 from hdc.routes.projects import register as _register_projects
 from hdc.routes.purchase_v2 import register as _register_purchase_v2
 from hdc.routes.reports import register as _register_reports
@@ -51,6 +52,7 @@ def register_all(app):
     _register_parties(app)
     _register_payroll(app)
     _register_projects(app)
+    _register_project_costs(app)
     _register_purchase_v2(app)
     _register_reports(app)
     _register_settings(app)

@@ -84,6 +84,9 @@
     {% if hdc_page_allowed('estimation') %}
     <a class="hdc-subnav-link" href="{{ url_for('hdc_project_estimation', pid=p.id) }}"><i class="fas fa-calculator"></i><span>Estimation</span></a>
     {% endif %}
+    {% if hdc_page_allowed('project_detail') %}
+    <a class="hdc-subnav-link" href="{{ url_for('hdc_project_costs', pid=p.id) }}"><i class="fas fa-coins"></i><span>Costs</span></a>
+    {% endif %}
 </nav>
 {% if hdc_page_allowed('project_financials') %}
 <!-- FINANCIAL SUMMARY CARDS -->
