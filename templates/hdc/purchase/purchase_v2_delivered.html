@@ -41,7 +41,15 @@
         {# data-hdc-dialog: the save is validated and then confirmed by
            core/dialog.js (see the rules at the bottom of this block). #}
         <form method="POST" id="deliveryForm" data-hdc-dialog>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small text-muted">Add one or more delivery items to record together.</span>
+                <button type="button" class="btn btn-sm btn-outline-success" id="addDeliveryItem">
+                    <i class="fas fa-plus me-1"></i>Add item
+                </button>
+            </div>
 
+            <div id="deliveryItems" class="vstack gap-3 mb-3">
+            <div class="delivery-item border rounded p-3 bg-light">
             <!-- Step 1: Material + PO -->
             <div class="row g-3 mb-3">
                 <div class="col-md-4">
@@ -49,7 +57,7 @@
                         <span class="badge bg-secondary me-1">1</span>
                         Material <span class="text-danger">*</span>
                     </label>
-                    <select id="deliveryMaterialFilter" class="form-select" onchange="filterPOsByMaterial()">
+                    <select id="deliveryMaterialFilter" class="form-select delivery-material-filter" onchange="filterPOsByMaterial(this)">
                         <option value="">— Select a material —</option>
                         {% for m in all_materials %}
                         <option value="{{ m.id }}"
@@ -59,17 +67,17 @@
                         </option>
                         {% endfor %}
                     </select>
-                    <div class="form-text text-muted" id="deliveryMaterialHint">Select a material to see available purchase orders</div>
+                    <div class="form-text text-muted delivery-material-hint" id="deliveryMaterialHint">Select a material to see available purchase orders</div>
                 </div>
 
                 <div class="col-md-5">
                     <label class="form-label fw-semibold">
                         <span class="badge bg-secondary me-1">2</span>
                         Purchase Order <span class="text-danger">*</span>
-                        <span class="text-muted small fw-normal" id="deliveryPOCountBadge"></span>
+                        <span class="text-muted small fw-normal delivery-po-count-badge" id="deliveryPOCountBadge"></span>
                     </label>
-                    <select name="purchase_id" id="deliveryPurchaseSelect" class="form-select" required
-                            onchange="refreshRemaining()">
+                    <select name="item_purchase_id[]" id="deliveryPurchaseSelect" class="form-select delivery-purchase-select" required data-hdc-dialog-skip="true"
+                            onchange="refreshRemaining(this)">
                         <option value="">— Choose material first —</option>
                         {% for p in purchase_rows %}
                         <option value="{{ p.id }}"
@@ -81,7 +89,7 @@
                         </option>
                         {% endfor %}
                     </select>
-                    <div class="form-text" id="deliveryRemainingText">—</div>
+                    <div class="form-text delivery-remaining-text" id="deliveryRemainingText">—</div>
                 </div>
 
                 <div class="col-md-3">
@@ -90,12 +98,12 @@
                         Quantity <span class="text-danger">*</span>
                     </label>
                     <div class="input-group">
-                        <input type="number" min="0.01" step="0.01" name="quantity"
-                               id="deliveryQtyInput" class="form-control" required
-                               placeholder="0.00" oninput="validateQty()">
-                        <span class="input-group-text" id="deliveryUnitLabel">—</span>
+                        <input type="number" min="0.01" step="0.01" name="item_quantity[]"
+                               id="deliveryQtyInput" class="form-control delivery-qty-input" required data-hdc-dialog-skip="true"
+                               placeholder="0.00" oninput="validateQty(this)">
+                        <span class="input-group-text delivery-unit-label" id="deliveryUnitLabel">—</span>
                     </div>
-                    <div class="form-text text-danger d-none" id="deliveryQtyError">Exceeds remaining stock.</div>
+                    <div class="form-text text-danger d-none delivery-qty-error" id="deliveryQtyError">Exceeds remaining stock.</div>
                 </div>
             </div>
 
@@ -106,8 +114,8 @@
                         <span class="badge bg-secondary me-1">4</span>
                         Project <span class="text-danger">*</span>
                     </label>
-                    <select name="project_id" class="form-select" id="deliveryProjectSelect" required
-                            onchange="filterStages()">
+                    <select name="item_project_id[]" class="form-select delivery-project-select" id="deliveryProjectSelect" required data-hdc-dialog-skip="true"
+                            onchange="filterStages(this)">
                         <option value="">Select project</option>
                         {% for p in projects %}
                         <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
@@ -120,7 +128,7 @@
                         <span class="badge bg-secondary me-1">5</span>
                         Stage <span class="text-muted fw-normal small">(optional)</span>
                     </label>
-                    <select name="stage_id" class="form-select" id="deliveryStageSelect">
+                    <select name="item_stage_id[]" class="form-select delivery-stage-select" id="deliveryStageSelect">
                         <option value="">No specific stage</option>
                         {% for s in stages %}
                         <option value="{{ s.id }}" data-project="{{ s.project_id }}">
@@ -135,7 +143,7 @@
                         <span class="badge bg-secondary me-1">6</span>
                         Date
                     </label>
-                    <input type="date" name="date" class="form-control" value="{{ today }}">
+                    <input type="date" name="item_date[]" class="form-control delivery-date-input" value="{{ today }}">
                 </div>
             </div>
 
@@ -143,17 +151,25 @@
             <div class="row g-3 align-items-end">
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Delivery Person</label>
-                    <input name="delivery_person" class="form-control" placeholder="Driver / transporter">
+                    <input name="item_delivery_person[]" class="form-control delivery-person-input" placeholder="Driver / transporter">
                 </div>
-                <div class="col-md-5">
+                <div class="col-md-7">
                     <label class="form-label fw-semibold">Notes</label>
-                    <input name="notes" class="form-control" placeholder="Optional notes">
+                    <input name="item_notes[]" class="form-control delivery-notes-input" placeholder="Optional notes">
                 </div>
-                <div class="col-md-3">
-                    <button class="btn btn-mint w-100" type="submit" id="deliverySubmitBtn">
-                        <i class="fas fa-truck me-1"></i>Record Delivery
+                <div class="col-md-1 text-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm remove-delivery-item" title="Remove item" disabled>
+                        <i class="fas fa-trash"></i>
                     </button>
                 </div>
+            </div>
+            </div>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button class="btn btn-mint px-4" type="submit" id="deliverySubmitBtn">
+                    <i class="fas fa-truck me-1"></i>Record Delivery
+                </button>
             </div>
 
         </form>
@@ -677,26 +693,34 @@
     var prefillToProjectId = '{{ prefill_to_project_id or "" }}';
     var prefillToStageId = '{{ prefill_to_stage_id or "" }}';
 
-    // ── filter POs by selected material ────────────────────────────────────
-    window.filterPOsByMaterial = function () {
-        var mid = matFilter ? parseInt(matFilter.value || '0') : 0;
-        if (!poSelect) return;
+    function rowEl(el) {
+        return (el && el.closest && el.closest('.delivery-item')) || document.querySelector('#deliveryItems .delivery-item');
+    }
 
-        // Reset PO dropdown
-        poSelect.innerHTML = '';
+    // ── filter POs by selected material ────────────────────────────────────
+    window.filterPOsByMaterial = function (el) {
+        var row = rowEl(el);
+        if (!row) return;
+        var rMatFilter = row.querySelector('.delivery-material-filter');
+        var rPoSelect  = row.querySelector('.delivery-purchase-select');
+        var rMatHint   = row.querySelector('.delivery-material-hint');
+        var rPoBadge   = row.querySelector('.delivery-po-count-badge');
+        var mid = rMatFilter ? parseInt(rMatFilter.value || '0') : 0;
+        if (!rPoSelect) return;
+
+        rPoSelect.innerHTML = '';
         var defaultOpt = document.createElement('option');
         defaultOpt.value = '';
         defaultOpt.textContent = mid ? '— Select purchase order —' : '— Choose material first —';
-        poSelect.appendChild(defaultOpt);
+        rPoSelect.appendChild(defaultOpt);
 
         if (!mid) {
-            if (matHint) matHint.textContent = 'Select a material to see available purchase orders';
-            if (poBadge) poBadge.textContent = '';
-            refreshRemaining();
+            if (rMatHint) rMatHint.textContent = 'Select a material to see available purchase orders';
+            if (rPoBadge) rPoBadge.textContent = '';
+            refreshRemaining(rPoSelect);
             return;
         }
 
-        // Filter purchase rows for this material
         var matching = purchaseRows.filter(function (p) { return p.material_id === mid; });
         matching.forEach(function (p) {
             var opt = document.createElement('option');
@@ -705,67 +729,81 @@
             opt.setAttribute('data-unit', p.unit);
             opt.setAttribute('data-supplier', p.supplier);
             opt.textContent = 'PO #' + p.id + ' | ' + p.supplier + ' | Rem: ' + p.remaining_qty.toLocaleString('en-PK', {maximumFractionDigits:2}) + ' ' + p.unit;
-            poSelect.appendChild(opt);
+            rPoSelect.appendChild(opt);
         });
 
-        if (poBadge) poBadge.textContent = matching.length ? '(' + matching.length + ' PO' + (matching.length > 1 ? 's' : '') + ')' : '';
+        if (rPoBadge) rPoBadge.textContent = matching.length ? '(' + matching.length + ' PO' + (matching.length > 1 ? 's' : '') + ')' : '';
 
-        // Auto-select if only one PO available
         if (matching.length === 1) {
-            poSelect.selectedIndex = 1;
-            if (matHint) matHint.textContent = '1 purchase order found — auto-selected.';
+            rPoSelect.selectedIndex = 1;
+            if (rMatHint) rMatHint.textContent = '1 purchase order found — auto-selected.';
         } else if (matching.length === 0) {
-            if (matHint) matHint.textContent = 'No purchase orders with remaining stock for this material.';
+            if (rMatHint) rMatHint.textContent = 'No purchase orders with remaining stock for this material.';
         } else {
-            if (matHint) matHint.textContent = matching.length + ' purchase orders available — pick one below.';
+            if (rMatHint) rMatHint.textContent = matching.length + ' purchase orders available — pick one below.';
         }
-        refreshRemaining();
+        refreshRemaining(rPoSelect);
     };
 
     // ── refresh remaining qty display ──────────────────────────────────────
-    window.refreshRemaining = function () {
-        if (!poSelect) return;
-        var opt = poSelect.options[poSelect.selectedIndex];
+    window.refreshRemaining = function (el) {
+        var row = rowEl(el);
+        if (!row) return;
+        var rPoSelect  = row.querySelector('.delivery-purchase-select');
+        var rQtyInput  = row.querySelector('.delivery-qty-input');
+        var rUnitLabel = row.querySelector('.delivery-unit-label');
+        var rRemText   = row.querySelector('.delivery-remaining-text');
+        if (!rPoSelect) return;
+        var opt = rPoSelect.options[rPoSelect.selectedIndex];
         var rem = parseFloat((opt && opt.getAttribute && opt.getAttribute('data-remaining')) || '0') || 0;
         var unit = (opt && opt.getAttribute && opt.getAttribute('data-unit')) || '';
 
-        if (qtyInput) qtyInput.max = rem > 0 ? String(rem) : '';
-        if (unitLabel) unitLabel.textContent = unit || '—';
-        if (remText) {
+        if (rQtyInput) rQtyInput.max = rem > 0 ? String(rem) : '';
+        if (rUnitLabel) rUnitLabel.textContent = unit || '—';
+        if (rRemText) {
             if (rem > 0) {
-                remText.textContent = 'Remaining stock: ' + rem.toLocaleString('en-PK', {maximumFractionDigits: 2}) + (unit ? ' ' + unit : '');
-                remText.className = 'form-text text-success fw-semibold';
+                rRemText.textContent = 'Remaining stock: ' + rem.toLocaleString('en-PK', {maximumFractionDigits: 2}) + (unit ? ' ' + unit : '');
+                rRemText.className = 'form-text text-success fw-semibold delivery-remaining-text';
             } else if (opt && opt.value) {
-                remText.textContent = 'No remaining stock';
-                remText.className = 'form-text text-danger';
+                rRemText.textContent = 'No remaining stock';
+                rRemText.className = 'form-text text-danger delivery-remaining-text';
             } else {
-                remText.textContent = '—';
-                remText.className = 'form-text text-muted';
+                rRemText.textContent = '—';
+                rRemText.className = 'form-text text-muted delivery-remaining-text';
             }
         }
-        validateQty();
+        validateQty(rPoSelect);
     };
 
     // ── qty validation ─────────────────────────────────────────────────────
-    window.validateQty = function () {
-        if (!qtyInput || !qtyErr) return;
-        var opt = poSelect && poSelect.options[poSelect.selectedIndex];
+    window.validateQty = function (el) {
+        var row = rowEl(el);
+        if (!row) return;
+        var rPoSelect = row.querySelector('.delivery-purchase-select');
+        var rQtyInput = row.querySelector('.delivery-qty-input');
+        var rQtyErr   = row.querySelector('.delivery-qty-error');
+        if (!rQtyInput || !rQtyErr) return;
+        var opt = rPoSelect && rPoSelect.options[rPoSelect.selectedIndex];
         var rem = parseFloat((opt && opt.getAttribute && opt.getAttribute('data-remaining')) || '0') || 0;
-        var q   = parseFloat(qtyInput.value || '0') || 0;
+        var q   = parseFloat(rQtyInput.value || '0') || 0;
         var over = rem > 0 && q > rem + 0.001;
-        qtyErr.classList.toggle('d-none', !over);
-        qtyInput.classList.toggle('is-invalid', over);
+        rQtyErr.classList.toggle('d-none', !over);
+        rQtyInput.classList.toggle('is-invalid', over);
     };
 
     // ── stage filtering by project ─────────────────────────────────────────
-    window.filterStages = function () {
-        if (!projectSel || !stageSel) return;
-        var pid = projectSel.value;
-        Array.from(stageSel.options).forEach(function (opt) {
+    window.filterStages = function (el) {
+        var row = rowEl(el);
+        if (!row) return;
+        var rProjectSel = row.querySelector('.delivery-project-select');
+        var rStageSel   = row.querySelector('.delivery-stage-select');
+        if (!rProjectSel || !rStageSel) return;
+        var pid = rProjectSel.value;
+        Array.from(rStageSel.options).forEach(function (opt) {
             if (!opt.value) return;
             var ok = !pid || opt.getAttribute('data-project') === pid;
             opt.style.display = ok ? '' : 'none';
-            if (!ok && opt.selected) stageSel.value = '';
+            if (!ok && opt.selected) rStageSel.value = '';
         });
     };
 
@@ -908,31 +946,122 @@
     // the quantity cannot exceed what that PO still owes) are already computed
     // here for the live hints, so refusing the submit costs nothing and saves
     // the operator a page reload that would wipe the entry.
+    // ── multi-item add / remove ───────────────────────────────────────────
+    var deliveryItemsWrap = document.getElementById('deliveryItems');
+    var addDeliveryBtn = document.getElementById('addDeliveryItem');
+    function updateDeliveryRemoveButtons() {
+        if (!deliveryItemsWrap) return;
+        var rows = deliveryItemsWrap.querySelectorAll('.delivery-item');
+        rows.forEach(function (r) {
+            var btn = r.querySelector('.remove-delivery-item');
+            if (btn) btn.disabled = rows.length <= 1;
+        });
+    }
+    if (addDeliveryBtn && deliveryItemsWrap) {
+        addDeliveryBtn.addEventListener('click', function () {
+            var first = deliveryItemsWrap.querySelector('.delivery-item');
+            if (!first) return;
+            var clone = first.cloneNode(true);
+            clone.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+            clone.querySelectorAll('select').forEach(function (s) { s.selectedIndex = 0; });
+            clone.querySelectorAll('input').forEach(function (inp) {
+                if (inp.type === 'date') {
+                    inp.value = '{{ today }}';
+                } else {
+                    inp.value = '';
+                }
+                inp.classList.remove('is-invalid');
+            });
+            var unitEl = clone.querySelector('.delivery-unit-label');
+            if (unitEl) unitEl.textContent = '—';
+            var remEl = clone.querySelector('.delivery-remaining-text');
+            if (remEl) { remEl.textContent = '—'; remEl.className = 'form-text text-muted delivery-remaining-text'; }
+            var errEl = clone.querySelector('.delivery-qty-error');
+            if (errEl) errEl.classList.add('d-none');
+            var hintEl = clone.querySelector('.delivery-material-hint');
+            if (hintEl) hintEl.textContent = 'Select a material to see available purchase orders';
+            var badgeEl = clone.querySelector('.delivery-po-count-badge');
+            if (badgeEl) badgeEl.textContent = '';
+            deliveryItemsWrap.appendChild(clone);
+            updateDeliveryRemoveButtons();
+        });
+        deliveryItemsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('.remove-delivery-item');
+            if (!btn || btn.disabled) return;
+            var row = btn.closest('.delivery-item');
+            if (row && deliveryItemsWrap.querySelectorAll('.delivery-item').length > 1) {
+                row.remove();
+                updateDeliveryRemoveButtons();
+            }
+        });
+        updateDeliveryRemoveButtons();
+    }
+
     if (window.hdcDialog) {
         hdcDialog.beforeSave('deliveryForm', function () {
             var problems = [];
-            if (!poSelect || !poSelect.value) {
-                var waitingForMaterial = matFilter && !matFilter.value;
+            var rows = deliveryItemsWrap ? Array.from(deliveryItemsWrap.querySelectorAll('.delivery-item')) : [];
+            var activeRows = rows.filter(function (r) {
+                var po = r.querySelector('.delivery-purchase-select');
+                var proj = r.querySelector('.delivery-project-select');
+                var qty = r.querySelector('.delivery-qty-input');
+                return (po && po.value) || (proj && proj.value) || (qty && qty.value && qty.value.trim());
+            });
+            if (!activeRows.length) {
+                var firstMat = rows[0] && rows[0].querySelector('.delivery-material-filter');
+                var firstPo = rows[0] && rows[0].querySelector('.delivery-purchase-select');
+                var waitingForMaterial = firstMat && !firstMat.value;
                 problems.push({
                     message: waitingForMaterial
                         ? 'Choose the material first — the purchase orders that still have stock are listed once you do.'
                         : 'Select the purchase order this material was delivered against.',
-                    focus: waitingForMaterial ? matFilter : poSelect
+                    focus: waitingForMaterial ? firstMat : firstPo
                 });
                 return problems;
             }
-            var opt = poSelect.options[poSelect.selectedIndex];
-            var rem = parseFloat((opt && opt.getAttribute('data-remaining')) || '0') || 0;
-            var unit = (opt && opt.getAttribute('data-unit')) || '';
-            var q = parseFloat((qtyInput && qtyInput.value) || '0') || 0;
-            if (q > rem + 0.001) {
-                problems.push({
-                    message: 'Only ' + rem.toLocaleString('en-PK', { maximumFractionDigits: 2 })
-                        + (unit ? ' ' + unit : '') + ' is still pending on PO #' + opt.value
-                        + '; ' + q.toLocaleString('en-PK', { maximumFractionDigits: 2 }) + ' was entered.',
-                    focus: qtyInput
-                });
-            }
+            var usedByPo = {};
+            activeRows.forEach(function (r, idx) {
+                var prefix = activeRows.length > 1 ? 'Item ' + (idx + 1) + ': ' : '';
+                var rMat = r.querySelector('.delivery-material-filter');
+                var rPo = r.querySelector('.delivery-purchase-select');
+                var rProj = r.querySelector('.delivery-project-select');
+                var rQty = r.querySelector('.delivery-qty-input');
+                if (!rPo || !rPo.value) {
+                    var waitMat = rMat && !rMat.value;
+                    problems.push({
+                        message: prefix + (waitMat
+                            ? 'Choose the material first — the purchase orders that still have stock are listed once you do.'
+                            : 'Select the purchase order this material was delivered against.'),
+                        focus: waitMat ? rMat : rPo
+                    });
+                    return;
+                }
+                if (!rProj || !rProj.value) {
+                    problems.push({ message: prefix + 'Select the project for this delivery.', focus: rProj });
+                    return;
+                }
+                var opt = rPo.options[rPo.selectedIndex];
+                var rem = parseFloat((opt && opt.getAttribute('data-remaining')) || '0') || 0;
+                var unit = (opt && opt.getAttribute('data-unit')) || '';
+                var q = parseFloat((rQty && rQty.value) || '0') || 0;
+                if (q <= 0) {
+                    problems.push({ message: prefix + 'Enter a quantity greater than 0.', focus: rQty });
+                    return;
+                }
+                var poId = opt.value;
+                var prev = usedByPo[poId] || 0;
+                if (prev + q > rem + 0.001) {
+                    var left = Math.max(0, rem - prev);
+                    problems.push({
+                        message: prefix + 'Only ' + left.toLocaleString('en-PK', { maximumFractionDigits: 2 })
+                            + (unit ? ' ' + unit : '') + ' is still pending on PO #' + poId
+                            + '; ' + q.toLocaleString('en-PK', { maximumFractionDigits: 2 }) + ' was entered.',
+                        focus: rQty
+                    });
+                    return;
+                }
+                usedByPo[poId] = prev + q;
+            });
             return problems;
         });
 

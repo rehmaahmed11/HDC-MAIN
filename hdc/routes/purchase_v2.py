@@ -1146,60 +1146,8 @@ def register(app):
     @_money_write_required()
     def hdc_purchase_v2_delivered():
         if request.method == 'POST':
-            purchase_id = request.form.get('purchase_id', type=int)
-            project_id = request.form.get('project_id', type=int)
-            stage_id = request.form.get('stage_id', type=int)
-            quantity = max(0.0, _flt(request.form.get('quantity'), 0.0))
-            delivery_person = (request.form.get('delivery_person') or '').strip()
-            purchase = PurchaseV2.query.get(purchase_id) if purchase_id else None
-            project = Project.query.get(project_id) if project_id else None
-            stage = Stage.query.get(stage_id) if stage_id else None
-            if (not purchase) or purchase.is_void:
-                flash('Valid purchase is required.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_delivered'))
-            if not project:
-                flash('Valid project is required.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_delivered'))
-            if stage_id and ((not stage) or int(stage.project_id or 0) != int(project.id)):
-                flash('Selected stage does not belong to selected project.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_delivered'))
-            if quantity <= 0:
-                flash('Quantity must be greater than 0.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_delivered'))
-            delivered_so_far = _purchase_v2_delivered_qty(purchase.id, integrity=True)
-            remaining_purchase_qty = max(0.0, float(purchase.quantity or 0.0) - delivered_so_far)
-            if quantity > remaining_purchase_qty + 1e-9:
-                flash(integrity_message('Cannot deliver more than the remaining purchase quantity.', f'Cannot deliver more than remaining purchase quantity ({remaining_purchase_qty:,.2f}).'), 'danger')
-                return redirect(url_for('hdc_purchase_v2_delivered'))
-            _del_date_raw = (request.form.get('date') or '').strip()
-            try:
-                _del_date = datetime.strptime(_del_date_raw, '%Y-%m-%d').date() if _del_date_raw else _pkt_today()
-            except ValueError:
-                _del_date = _pkt_today()
-            _del_notes = (request.form.get('notes') or '').strip() or None
-            row = Delivery(
-                purchase_id=purchase.id,
-                material_id=purchase.material_id,
-                project_id=project.id,
-                stage_id=stage.id if stage else None,
-                quantity=quantity,
-                date=_del_date,
-                notes=_del_notes,
-                delivery_person=delivery_person,
-                is_void=False,
-                created_at=_pkt_now_naive()
-            )
-            db.session.add(row)
-            db.session.flush()
-            log_action(
-                current_user,
-                'delivery',
-                f'{current_user.username.title()} recorded delivery #{row.id}: {purchase.material.name if purchase.material else "-"} {quantity:.2f} to {project.name} -> {stage.name if stage else "-"}',
-                'delivery',
-                row.id
-            )
-            db.session.commit()
-            flash(f'Delivery #{row.id} recorded.', 'success')
+            from hdc.services.purchase_batch import record_deliveries_batch
+            record_deliveries_batch(request.form, current_user)
             return redirect(url_for('hdc_purchase_v2_delivered'))
         # ── register filters: every one optional, all combinable ───────────
         # The operator standing at a site wants this register narrowed to what
@@ -1398,71 +1346,8 @@ def register(app):
     @_money_write_required()
     def hdc_purchase_v2_usage_page():
         if request.method == 'POST':
-            purchase_id = request.form.get('purchase_id', type=int)
-            material_id = request.form.get('material_id', type=int)
-            project_id = request.form.get('project_id', type=int)
-            stage_id = request.form.get('stage_id', type=int)
-            quantity = max(0.0, _flt(request.form.get('quantity'), 0.0))
-            purchase = PurchaseV2.query.get(purchase_id) if purchase_id else None
-            material = MaterialV2.query.get(material_id) if material_id else None
-            project = Project.query.get(project_id) if project_id else None
-            stage = Stage.query.get(stage_id) if stage_id else None
-            if (not purchase_id) or (not purchase) or purchase.is_void:
-                flash('Valid purchase order is required.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_usage_page'))
-            if (not material) or material.is_void:
-                flash('Valid material is required.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_usage_page'))
-            if int(purchase.material_id or 0) != int(material.id):
-                flash('Selected purchase order does not match selected material.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_usage_page'))
-            if not project:
-                flash('Valid project is required.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_usage_page'))
-            if not stage_id:
-                flash('Stage is required for strict stock control.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_usage_page'))
-            if stage_id and ((not stage) or int(stage.project_id or 0) != int(project.id)):
-                flash('Selected stage does not belong to selected project.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_usage_page'))
-            if quantity <= 0:
-                flash('Quantity must be greater than 0.', 'danger')
-                return redirect(url_for('hdc_purchase_v2_usage_page'))
-            available = _purchase_v2_available_in_scope_qty(purchase.id, project.id, stage.id if stage else None, integrity=True)
-            if quantity > available + 1e-9:
-                flash(integrity_message('Usage exceeds available stock for this purchase order and stage.', f'Usage exceeds available stock for selected purchase order in this stage ({available:,.2f}).'), 'danger')
-                return redirect(url_for('hdc_purchase_v2_usage_page'))
-            unit_price = float(purchase.unit_price or 0.0)
-            cost = float(unit_price * quantity)
-            _use_date_raw = (request.form.get('date') or '').strip()
-            try:
-                _use_date = datetime.strptime(_use_date_raw, '%Y-%m-%d').date() if _use_date_raw else _pkt_today()
-            except ValueError:
-                _use_date = _pkt_today()
-            _use_notes = (request.form.get('notes') or '').strip() or None
-            row = UsageLogV2(
-                purchase_id=purchase.id,
-                material_id=material.id,
-                project_id=project.id,
-                stage_id=stage.id if stage else None,
-                quantity=quantity,
-                cost=cost,
-                date=_use_date,
-                notes=_use_notes,
-                is_void=False,
-                created_at=_pkt_now_naive()
-            )
-            db.session.add(row)
-            db.session.flush()
-            log_action(
-                current_user,
-                'usage',
-                f'{current_user.username.title()} recorded usage #{row.id}: PO#{purchase.id}, {material.name} {quantity:.2f} @ {unit_price:.2f} ({cost:.2f} PKR) on {project.name} -> {stage.name if stage else "-"}',
-                'usage',
-                row.id
-            )
-            db.session.commit()
-            flash(f'Usage #{row.id} recorded.', 'success')
+            from hdc.services.purchase_batch import record_usages_batch
+            record_usages_batch(request.form, current_user)
             return redirect(url_for('hdc_purchase_v2_usage_page'))
         po_raw = (request.args.get('po_number') or '').strip()
         po_number = None
