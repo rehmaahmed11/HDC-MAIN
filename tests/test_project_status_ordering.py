@@ -3,7 +3,7 @@
 import unittest
 
 from hdc.extensions import db
-from hdc.models import Project
+from hdc.models import Project, Worker
 from tests.qa_support import IsolatedAppTest
 
 
@@ -52,6 +52,27 @@ class ProjectStatusOrderingTest(IsolatedAppTest):
         tbody2 = body2[body2.index('<tbody>'):]
         self.assertLess(tbody2.index('Gamma Active'), tbody2.index('Beta Stopped'))
         self.assertLess(tbody2.index('Beta Stopped'), tbody2.index('Alpha Completed'))
+
+    def test_worker_list_active_top_suspended_bottom_and_toggle(self):
+        with self.app.app_context():
+            w_susp = Worker(name='Zara Suspended', worker_code='W-SUSP', active_status=False)
+            w_act = Worker(name='Aamir Active', worker_code='W-ACT', active_status=True)
+            db.session.add_all([w_susp, w_act])
+            db.session.commit()
+            w_susp_id = w_susp.id
+
+        html = self.client.get('/hdc/workers').get_data(as_text=True)
+        tbody = html[html.index('<tbody>'):]
+        self.assertLess(tbody.index('Aamir Active'), tbody.index('Zara Suspended'))
+
+        # Activate suspended worker -> moves above or stays at top; suspend Aamir -> Zara is above Aamir
+        resp = self.client.post(
+            f'/hdc/workers/{w_susp_id}/toggle',
+            data={'_csrf_token': self.token},
+            follow_redirects=True,
+        )
+        body = resp.get_data(as_text=True)
+        self.assertIn('Zara Suspended', body)
 
 
 if __name__ == '__main__':

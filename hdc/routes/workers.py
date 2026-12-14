@@ -90,7 +90,7 @@ def register(app):
         workers = (Worker.query.options(selectinload(Worker.time_entries),
                                        selectinload(Worker.attendance),
                                        selectinload(Worker.ledger))
-                   .order_by(Worker.created_at.desc()).all())
+                   .order_by(Worker.active_status.desc(), Worker.created_at.desc(), Worker.id.desc()).all())
         return render_template('workers/workers.html', workers=workers, trade_options=_trade_options())
 
 
