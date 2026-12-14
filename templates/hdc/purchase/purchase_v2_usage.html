@@ -34,9 +34,17 @@
             </div>
             <div class="card-body" data-hdc-entry-body>
                 <form method="POST" id="usageV2Form" data-hdc-dialog>
-                    <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small text-muted">Add one or more usage items.</span>
+                        <button type="button" class="btn btn-sm btn-outline-success" id="addUsageItem">
+                            <i class="fas fa-plus me-1"></i>Add item
+                        </button>
+                    </div>
+                    <div id="usageItems" class="vstack gap-2 mb-3">
+                    <div class="usage-item border rounded p-2 bg-light">
+                    <div class="mb-2">
                         <label class="form-label fw-semibold">Material <span class="text-danger">*</span></label>
-                        <select name="material_id" class="form-select" id="usageV2MaterialSelect" required>
+                        <select name="item_material_id[]" class="form-select usage-material-select" id="usageV2MaterialSelect" required data-hdc-dialog-skip="true">
                             <option value="">Select material</option>
                             {% for m in materials %}
                             <option value="{{ m.id }}" data-available="{{ material_available_map.get(m.id, 0) if material_available_map else 0 }}">
@@ -44,45 +52,52 @@
                             </option>
                             {% endfor %}
                         </select>
-                        <div class="form-text" id="usageV2AvailableText">Available: —</div>
+                        <div class="form-text usage-available-text" id="usageV2AvailableText">Available: —</div>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
-                        <select name="project_id" class="form-select" id="usageV2ProjectSelect" required>
+                        <select name="item_project_id[]" class="form-select usage-project-select" id="usageV2ProjectSelect" required data-hdc-dialog-skip="true">
                             <option value="">Select project</option>
                             {% for p in projects %}
                             <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <label class="form-label fw-semibold">Stage <span class="text-danger">*</span></label>
-                        <select name="stage_id" class="form-select" id="usageV2StageSelect" required>
+                        <select name="item_stage_id[]" class="form-select usage-stage-select" id="usageV2StageSelect" required data-hdc-dialog-skip="true">
                             <option value="">Select stage</option>
                             {% for s in stages %}
                             <option value="{{ s.id }}" data-project="{{ s.project_id }}">{{ s.project.name }} &rarr; {{ s.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <label class="form-label fw-semibold">Purchase Order <span class="text-danger">*</span></label>
-                        <select name="purchase_id" class="form-select" id="usageV2PurchaseSelect" required>
+                        <select name="item_purchase_id[]" class="form-select usage-purchase-select" id="usageV2PurchaseSelect" required data-hdc-dialog-skip="true">
                             <option value="">Select material and project first</option>
                         </select>
-                        <div class="form-text" id="usageV2POText">PO details: —</div>
+                        <div class="form-text usage-po-text" id="usageV2POText">PO details: —</div>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <label class="form-label fw-semibold">Quantity <span class="text-danger">*</span></label>
-                        <input type="number" min="0.01" step="0.01" name="quantity" id="usageV2QtyInput" class="form-control" required>
-                        <div class="form-text text-danger d-none" id="usageV2QtyError">Exceeds available stock.</div>
+                        <input type="number" min="0.01" step="0.01" name="item_quantity[]" id="usageV2QtyInput" class="form-control usage-qty-input" required data-hdc-dialog-skip="true">
+                        <div class="form-text text-danger d-none usage-qty-error" id="usageV2QtyError">Exceeds available stock.</div>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <label class="form-label fw-semibold">Date</label>
-                        <input type="date" name="date" class="form-control" value="{{ today }}">
+                        <input type="date" name="item_date[]" class="form-control usage-date-input" value="{{ today }}">
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Notes</label>
-                        <input type="text" name="notes" class="form-control" placeholder="Optional notes">
+                    <div class="d-flex gap-2 align-items-end">
+                        <div class="flex-grow-1">
+                            <label class="form-label fw-semibold">Notes</label>
+                            <input type="text" name="item_notes[]" class="form-control usage-notes-input" placeholder="Optional notes">
+                        </div>
+                        <button type="button" class="btn btn-outline-danger btn-sm remove-usage-item" title="Remove item" disabled>
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    </div>
                     </div>
                     <button type="submit" class="btn btn-mint w-100">
                         <i class="fas fa-save me-1"></i>Record Usage
@@ -352,48 +367,58 @@
 {% block extra_js %}
 <script>
 (function () {
-    var matSel  = document.getElementById('usageV2MaterialSelect');
-    var projSel = document.getElementById('usageV2ProjectSelect');
-    var stageSel= document.getElementById('usageV2StageSelect');
-    var poSel   = document.getElementById('usageV2PurchaseSelect');
-    var qtyIn   = document.getElementById('usageV2QtyInput');
-    var avText  = document.getElementById('usageV2AvailableText');
-    var poText  = document.getElementById('usageV2POText');
-    var qtyErr  = document.getElementById('usageV2QtyError');
-    var poRows  = [];
+    var usageItemsWrap = document.getElementById('usageItems');
+    var addUsageBtn = document.getElementById('addUsageItem');
 
-    function filterStages() {
-        if (!projSel || !stageSel) return;
-        var pid = projSel.value;
-        Array.from(stageSel.options).forEach(function (opt) {
+    function rowFields(row) {
+        return {
+            matSel:   row.querySelector('.usage-material-select'),
+            projSel:  row.querySelector('.usage-project-select'),
+            stageSel: row.querySelector('.usage-stage-select'),
+            poSel:    row.querySelector('.usage-purchase-select'),
+            qtyIn:    row.querySelector('.usage-qty-input'),
+            avText:   row.querySelector('.usage-available-text'),
+            poText:   row.querySelector('.usage-po-text'),
+            qtyErr:   row.querySelector('.usage-qty-error')
+        };
+    }
+
+    function filterStages(row) {
+        var f = rowFields(row);
+        if (!f.projSel || !f.stageSel) return;
+        var pid = f.projSel.value;
+        Array.from(f.stageSel.options).forEach(function (opt) {
             if (!opt.value) return;
             var ok = !pid || opt.getAttribute('data-project') === pid;
             opt.style.display = ok ? '' : 'none';
-            if (!ok && opt.selected) stageSel.value = '';
+            if (!ok && opt.selected) f.stageSel.value = '';
         });
     }
-    function selectedPORemaining() {
-        if (!poSel) return 0;
-        var opt = poSel.options[poSel.selectedIndex];
+    function selectedPORemaining(row) {
+        var f = rowFields(row);
+        if (!f.poSel) return 0;
+        var opt = f.poSel.options[f.poSel.selectedIndex];
         return parseFloat((opt && opt.getAttribute('data-remaining')) || '0') || 0;
     }
-    function renderAvail(v) {
+    function renderAvail(row, v) {
+        var f = rowFields(row);
         var av = parseFloat(v || 0) || 0;
-        if (avText) avText.textContent = 'Available: ' + av.toLocaleString('en-PK', {maximumFractionDigits:2});
-        if (qtyIn && qtyErr) {
-            var q = parseFloat(qtyIn.value || '0') || 0;
+        if (f.avText) f.avText.textContent = 'Available: ' + av.toLocaleString('en-PK', {maximumFractionDigits:2});
+        if (f.qtyIn && f.qtyErr) {
+            var q = parseFloat(f.qtyIn.value || '0') || 0;
             var over = q > av;
-            qtyErr.classList.toggle('d-none', !over);
-            qtyIn.classList.toggle('is-invalid', over);
+            f.qtyErr.classList.toggle('d-none', !over);
+            f.qtyIn.classList.toggle('is-invalid', over);
         }
     }
 
-    function renderPOHint() {
-        if (!poText || !poSel) return;
-        var opt = poSel.options[poSel.selectedIndex];
+    function renderPOHint(row) {
+        var f = rowFields(row);
+        if (!f.poText || !f.poSel) return;
+        var opt = f.poSel.options[f.poSel.selectedIndex];
         if (!opt || !opt.value) {
-            poText.textContent = 'PO details: —';
-            poText.className = 'form-text text-muted';
+            f.poText.textContent = 'PO details: —';
+            f.poText.className = 'form-text text-muted usage-po-text';
             return;
         }
         var rem = parseFloat(opt.getAttribute('data-remaining') || '0') || 0;
@@ -403,18 +428,19 @@
         var txt = 'Rate: Rs ' + rate.toLocaleString('en-PK', {maximumFractionDigits: 2})
             + ' | Remaining: ' + rem.toLocaleString('en-PK', {maximumFractionDigits: 2}) + (unit ? ' ' + unit : '');
         if (challan) txt += ' | Challan: ' + challan;
-        poText.textContent = txt;
-        poText.className = rem > 0 ? 'form-text text-success' : 'form-text text-danger';
+        f.poText.textContent = txt;
+        f.poText.className = (rem > 0 ? 'form-text text-success' : 'form-text text-danger') + ' usage-po-text';
     }
 
-    function rebuildPOOptions() {
-        if (!poSel) return;
-        poSel.innerHTML = '';
+    function rebuildPOOptions(row, rows) {
+        var f = rowFields(row);
+        if (!f.poSel) return;
+        f.poSel.innerHTML = '';
         var first = document.createElement('option');
         first.value = '';
-        first.textContent = poRows.length ? 'Select purchase order' : 'No purchase order stock in selected project';
-        poSel.appendChild(first);
-        poRows.forEach(function (p) {
+        first.textContent = rows.length ? 'Select purchase order' : 'No purchase order stock in selected project';
+        f.poSel.appendChild(first);
+        rows.forEach(function (p) {
             var opt = document.createElement('option');
             opt.value = String(p.id || '');
             opt.setAttribute('data-remaining', String(p.remaining_qty || 0));
@@ -425,26 +451,26 @@
             var rem = (parseFloat(p.remaining_qty || 0) || 0).toLocaleString('en-PK', {maximumFractionDigits:2});
             var rate = (parseFloat(p.unit_price || 0) || 0).toLocaleString('en-PK', {maximumFractionDigits:2});
             opt.textContent = 'PO #' + p.id + ' | ' + supplier + ' | Rate: ' + rate + ' | Rem: ' + rem + ' ' + (p.unit || '');
-            poSel.appendChild(opt);
+            f.poSel.appendChild(opt);
         });
-        if (poRows.length === 1) poSel.selectedIndex = 1;
-        renderPOHint();
-        renderAvail(selectedPORemaining());
+        if (rows.length === 1) f.poSel.selectedIndex = 1;
+        renderPOHint(row);
+        renderAvail(row, selectedPORemaining(row));
     }
 
-    function refreshPOs() {
-        var mid = matSel ? matSel.value : '';
-        var pid = projSel ? projSel.value : '';
-        var sid = stageSel ? stageSel.value : '';
+    function refreshPOs(row) {
+        var f = rowFields(row);
+        var mid = f.matSel ? f.matSel.value : '';
+        var pid = f.projSel ? f.projSel.value : '';
+        var sid = f.stageSel ? f.stageSel.value : '';
         if (!mid || !pid || !sid) {
-            poRows = [];
-            rebuildPOOptions();
-            if (poSel && poSel.options && poSel.options.length) {
-                poSel.options[0].text = 'Select material, project, and stage first';
+            rebuildPOOptions(row, []);
+            if (f.poSel && f.poSel.options && f.poSel.options.length) {
+                f.poSel.options[0].text = 'Select material, project, and stage first';
             }
-            if (poText) {
-                poText.textContent = 'PO details: select a stage to load stage-locked stock.';
-                poText.className = 'form-text text-muted';
+            if (f.poText) {
+                f.poText.textContent = 'PO details: select a stage to load stage-locked stock.';
+                f.poText.className = 'form-text text-muted usage-po-text';
             }
             return;
         }
@@ -454,49 +480,125 @@
             {credentials:'same-origin'})
             .then(function(r){ return r.ok ? r.json() : null; })
             .then(function(d){
-                poRows = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
-                rebuildPOOptions();
+                var items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+                rebuildPOOptions(row, items);
             })
             .catch(function(){
-                poRows = [];
-                rebuildPOOptions();
+                rebuildPOOptions(row, []);
             });
     }
-    if (projSel)  projSel.addEventListener('change',  function(){ filterStages(); refreshPOs(); });
-    if (stageSel) stageSel.addEventListener('change', refreshPOs);
-    if (matSel)   matSel.addEventListener('change',   refreshPOs);
-    if (poSel)    poSel.addEventListener('change',    function(){ renderPOHint(); renderAvail(selectedPORemaining()); });
-    if (qtyIn)    qtyIn.addEventListener('input',     function(){ renderAvail(selectedPORemaining()); });
-    filterStages(); refreshPOs();
+
+    function bindUsageRow(row) {
+        var f = rowFields(row);
+        if (f.projSel)  f.projSel.addEventListener('change',  function(){ filterStages(row); refreshPOs(row); });
+        if (f.stageSel) f.stageSel.addEventListener('change', function(){ refreshPOs(row); });
+        if (f.matSel)   f.matSel.addEventListener('change',   function(){ refreshPOs(row); });
+        if (f.poSel)    f.poSel.addEventListener('change',    function(){ renderPOHint(row); renderAvail(row, selectedPORemaining(row)); });
+        if (f.qtyIn)    f.qtyIn.addEventListener('input',     function(){ renderAvail(row, selectedPORemaining(row)); });
+        filterStages(row);
+        refreshPOs(row);
+    }
+
+    function updateUsageRemoveButtons() {
+        if (!usageItemsWrap) return;
+        var rows = usageItemsWrap.querySelectorAll('.usage-item');
+        rows.forEach(function (r) {
+            var btn = r.querySelector('.remove-usage-item');
+            if (btn) btn.disabled = rows.length <= 1;
+        });
+    }
+
+    if (usageItemsWrap) {
+        usageItemsWrap.querySelectorAll('.usage-item').forEach(bindUsageRow);
+        updateUsageRemoveButtons();
+        if (addUsageBtn) {
+            addUsageBtn.addEventListener('click', function () {
+                var first = usageItemsWrap.querySelector('.usage-item');
+                if (!first) return;
+                var clone = first.cloneNode(true);
+                clone.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+                clone.querySelectorAll('select').forEach(function (s) { s.selectedIndex = 0; });
+                clone.querySelectorAll('input').forEach(function (inp) {
+                    inp.value = inp.type === 'date' ? '{{ today }}' : '';
+                    inp.classList.remove('is-invalid');
+                });
+                var avEl = clone.querySelector('.usage-available-text');
+                if (avEl) avEl.textContent = 'Available: —';
+                var poEl = clone.querySelector('.usage-po-text');
+                if (poEl) { poEl.textContent = 'PO details: —'; poEl.className = 'form-text text-muted usage-po-text'; }
+                var errEl = clone.querySelector('.usage-qty-error');
+                if (errEl) errEl.classList.add('d-none');
+                usageItemsWrap.appendChild(clone);
+                bindUsageRow(clone);
+                updateUsageRemoveButtons();
+            });
+        }
+        usageItemsWrap.addEventListener('click', function (e) {
+            var btn = e.target.closest('.remove-usage-item');
+            if (!btn || btn.disabled) return;
+            var row = btn.closest('.usage-item');
+            if (row && usageItemsWrap.querySelectorAll('.usage-item').length > 1) {
+                row.remove();
+                updateUsageRemoveButtons();
+            }
+        });
+    }
 
     // ── what the dialogue box refuses before the form posts ────────────────
-    // Usage is drawn from a specific purchase order, so the two ways an entry
-    // can fail here (no PO behind it, or more taken than that PO has left on
-    // site) are both known before the form is sent.
     if (window.hdcDialog) {
         hdcDialog.beforeSave('usageV2Form', function () {
             var problems = [];
-            if (!poSel || !poSel.value) {
+            var rows = usageItemsWrap ? Array.from(usageItemsWrap.querySelectorAll('.usage-item')) : [];
+            var activeRows = rows.filter(function (r) {
+                var f = rowFields(r);
+                return (f.matSel && f.matSel.value) || (f.projSel && f.projSel.value)
+                    || (f.stageSel && f.stageSel.value) || (f.poSel && f.poSel.value)
+                    || (f.qtyIn && f.qtyIn.value && f.qtyIn.value.trim());
+            });
+            if (!activeRows.length) {
+                var f0 = rows[0] ? rowFields(rows[0]) : {};
                 problems.push({
-                    message: poRows.length
-                        ? 'Pick the purchase order this material is being taken from.'
-                        : 'That project and stage hold no stock of this material yet. Record the delivery first, then log the usage against it.',
-                    focus: poRows.length ? poSel : matSel
+                    message: 'That project and stage hold no stock of this material yet. Record the delivery first, then log the usage against it.',
+                    focus: f0.matSel
                 });
                 return problems;
             }
-            var avail = selectedPORemaining();
-            var pickedOpt = poSel.options[poSel.selectedIndex];
-            var unit = (pickedOpt && pickedOpt.getAttribute) ? (pickedOpt.getAttribute('data-unit') || '') : '';
-            var q = parseFloat((qtyIn && qtyIn.value) || '0') || 0;
-            if (q > avail + 0.001) {
-                problems.push({
-                    message: 'Only ' + avail.toLocaleString('en-PK', { maximumFractionDigits: 2 })
-                        + (unit ? ' ' + unit : '') + ' of this material is still available from PO #' + poSel.value
-                        + '; ' + q.toLocaleString('en-PK', { maximumFractionDigits: 2 }) + ' was entered.',
-                    focus: qtyIn
-                });
-            }
+            var usedByScope = {};
+            activeRows.forEach(function (r, idx) {
+                var prefix = activeRows.length > 1 ? 'Item ' + (idx + 1) + ': ' : '';
+                var f = rowFields(r);
+                if (!f.poSel || !f.poSel.value) {
+                    var hasOptions = f.poSel && f.poSel.options && f.poSel.options.length > 1;
+                    problems.push({
+                        message: prefix + (hasOptions
+                            ? 'Pick the purchase order this material is being taken from.'
+                            : 'That project and stage hold no stock of this material yet. Record the delivery first, then log the usage against it.'),
+                        focus: hasOptions ? f.poSel : f.matSel
+                    });
+                    return;
+                }
+                var avail = selectedPORemaining(r);
+                var pickedOpt = f.poSel.options[f.poSel.selectedIndex];
+                var unit = (pickedOpt && pickedOpt.getAttribute) ? (pickedOpt.getAttribute('data-unit') || '') : '';
+                var q = parseFloat((f.qtyIn && f.qtyIn.value) || '0') || 0;
+                if (q <= 0) {
+                    problems.push({ message: prefix + 'Enter a quantity greater than 0.', focus: f.qtyIn });
+                    return;
+                }
+                var scopeKey = f.poSel.value + ':' + (f.projSel ? f.projSel.value : '') + ':' + (f.stageSel ? f.stageSel.value : '');
+                var prev = usedByScope[scopeKey] || 0;
+                if (prev + q > avail + 0.001) {
+                    var left = Math.max(0, avail - prev);
+                    problems.push({
+                        message: prefix + 'Only ' + left.toLocaleString('en-PK', { maximumFractionDigits: 2 })
+                            + (unit ? ' ' + unit : '') + ' of this material is still available from PO #' + f.poSel.value
+                            + '; ' + q.toLocaleString('en-PK', { maximumFractionDigits: 2 }) + ' was entered.',
+                        focus: f.qtyIn
+                    });
+                    return;
+                }
+                usedByScope[scopeKey] = prev + q;
+            });
             return problems;
         });
     }

@@ -1,6 +1,6 @@
 {
   "hdc/app.py": {
-    "create_app": 169
+    "create_app": 163
   },
   "hdc/core/schema.py": {
     "_ensure_cashflow_schema": 244,
@@ -29,12 +29,11 @@
     "hdc_payroll_generate": 400
   },
   "hdc/routes/purchase_v2.py": {
-    "hdc_purchase_v2_delivered": 172,
     "hdc_purchase_v2_items": 171,
     "hdc_purchase_v2_purchases": 193,
     "hdc_purchase_v2_suppliers": 223,
     "hdc_purchase_v2_suppliers_by_site": 160,
-    "register": 2426
+    "register": 2311
   },
   "hdc/routes/reports.py": {
     "hdc_project_report_xlsx": 232,
