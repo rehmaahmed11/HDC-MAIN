@@ -43,7 +43,29 @@
             {{ "{:,.0f}".format(p.net_profit) }}
         </td>
         {% endif %}
-        <td><span class="badge {% if p.status in ['Active','active'] %}bg-success{% else %}bg-secondary{% endif %}">{{ p.status }}</span></td>
+        <td>
+            {% set st_low = (p.status or 'Active')|lower %}
+            {% set badge_cls = 'bg-success' if st_low in ['active', 'running'] else ('bg-warning text-dark' if st_low in ['stopped', 'on hold', 'hold', 'paused'] else 'bg-secondary') %}
+            {% if hdc_page_allowed('project_detail', 'write') and hdc_record_allowed('hdc_project', p.id, 'write') %}
+            <div class="dropdown">
+                <button class="btn btn-sm dropdown-toggle badge {{ badge_cls }} border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    {{ p.status or 'Active' }}
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    {% for st_opt in ['Active', 'Stopped', 'Completed'] %}
+                    <li>
+                        <form method="POST" action="{{ url_for('hdc_project_set_status', pid=p.id) }}" class="m-0">
+                            <input type="hidden" name="status" value="{{ st_opt }}">
+                            <button type="submit" class="dropdown-item {% if st_low == st_opt|lower %}active{% endif %}">{{ st_opt }}</button>
+                        </form>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% else %}
+            <span class="badge {{ badge_cls }}">{{ p.status or 'Active' }}</span>
+            {% endif %}
+        </td>
         <td>
             <a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="btn btn-sm btn-outline-primary" title="View details" aria-label="View details"><i class="fas fa-eye"></i></a>
             {% if hdc_page_allowed('project_detail') %}<a href="{{ url_for('hdc_project_costs', pid=p.id) }}" class="btn btn-sm btn-outline-success" title="Cost breakdown" aria-label="Cost breakdown"><i class="fas fa-coins"></i></a>{% endif %}

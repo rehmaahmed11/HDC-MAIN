@@ -106,9 +106,17 @@ def register(app):
         @app.route('/hdc/projects')
         @login_required
         def hdc_projects():
+            from sqlalchemy import case
             page = max(1, request.args.get('page', type=int) or 1)
             per_page = 25
-            q = Project.query.order_by(Project.created_at.desc(), Project.id.desc())
+            status_norm = func.lower(func.trim(func.coalesce(Project.status, 'active')))
+            status_rank = case(
+                (status_norm.in_(('active', 'running')), 0),
+                (status_norm.in_(('stopped', 'on hold', 'hold', 'paused')), 1),
+                (status_norm == 'completed', 2),
+                else_=1,
+            )
+            q = Project.query.order_by(status_rank.asc(), Project.created_at.desc(), Project.id.desc())
             pg_total_items = q.count()
             pg_total_pages = max(1, (pg_total_items + per_page - 1) // per_page)
             page = min(page, pg_total_pages)
@@ -159,6 +167,29 @@ def register(app):
                                    pg_url_kwargs={},
                                    pg_query={},
                                    pg_label='projects')
+
+        @app.route('/hdc/projects/<int:pid>/status', methods=['POST'])
+        @login_required
+        def hdc_project_set_status(pid):
+            def _write_allowed():
+                return (
+                    permission_for(current_user, 'project_detail', 'write') is not False
+                    and record_allowed(current_user, 'hdc_project', pid, 'write')
+                )
+            if not _write_allowed():
+                abort(403)
+            project = Project.query.get_or_404(pid)
+            raw = (request.form.get('status') or '').strip().lower()
+            canonical = {'active': 'Active', 'running': 'Active', 'stopped': 'Stopped', 'completed': 'Completed'}.get(raw)
+            if not canonical:
+                flash('Invalid project status.', 'danger')
+                return redirect(url_for('hdc_projects'))
+            project.status = canonical
+            from hdc.services.audit import log_action
+            log_action(current_user, 'update', f'{current_user.username.title()} set project {project.name} status to {canonical}', 'project', project.id)
+            db.session.commit()
+            flash(f'{project.name} marked {canonical}.', 'success')
+            return redirect(url_for('hdc_projects'))
 
         @app.route('/hdc/projects/add', methods=['GET', 'POST'])
         @_money_write_required()
