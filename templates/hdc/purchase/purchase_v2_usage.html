@@ -17,52 +17,63 @@
 <div class="row g-4 hdc-split-workspace">
     <!-- Record Usage Form (left column) -->
     <div class="col-lg-4">
-        <div class="card hdc-card hdc-entry-drawer mb-4" data-hdc-entry-drawer="purchase-usage">
-            <div class="card-header hdc-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span><i class="fas fa-tools me-2"></i>Record Usage</span>
-                <div class="d-flex align-items-center gap-1">
-                    <a href="#usageFilterForm" class="btn btn-sm btn-outline-secondary py-0 px-2 d-lg-none" title="Jump to Usage Log">
-                        <i class="fas fa-arrow-down me-1"></i>Log
-                    </a>
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-hdc-entry-pin title="Keep form open while filtering" aria-label="Keep form open while filtering" aria-pressed="false">
-                        <i class="fas fa-thumbtack"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-hdc-entry-toggle aria-expanded="true" aria-label="Toggle entry form">
-                        <i class="fas fa-chevron-up me-1"></i><span data-hdc-entry-toggle-label>Hide form</span>
-                    </button>
-                </div>
-            </div>
-            <div class="card-body" data-hdc-entry-body>
-                <form method="POST" id="usageV2Form" data-hdc-dialog>
-                    <div class="mb-2">
-                        <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
-                        <select name="project_id" class="form-select usage-project-select" id="usageV2ProjectSelect" required>
-                            <option value="">Select project</option>
-                            {% for p in projects %}
-                            <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
-                            {% endfor %}
-                        </select>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <button type="button" class="btn btn-mint" data-bs-toggle="modal" data-bs-target="#recordUsageModal">
+                <i class="fas fa-tools me-1"></i>Record Usage
+            </button>
+            <a href="#usageFilterForm" class="btn btn-sm btn-outline-secondary d-lg-none">
+                <i class="fas fa-arrow-down me-1"></i>Log
+            </a>
+        </div>
+
+        <div class="modal fade" id="recordUsageModal" tabindex="-1" aria-labelledby="recordUsageModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="recordUsageModalLabel">
+                            <i class="fas fa-tools me-2"></i>Record Usage
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Stage <span class="text-danger">*</span></label>
-                        <select name="stage_id" class="form-select usage-stage-select" id="usageV2StageSelect" required>
-                            <option value="">Select stage</option>
-                            {% for s in stages %}
-                            <option value="{{ s.id }}" data-project="{{ s.project_id }}">{{ s.project.name }} &rarr; {{ s.name }}</option>
-                            {% endfor %}
-                        </select>
+                    <div class="modal-body">
+                <form method="POST" id="usageV2Form" data-hdc-dialog>
+                    <!-- Shared Project, Stage, Date -->
+                    <div class="row g-3 mb-3 pb-3 border-bottom">
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold">Project <span class="text-danger">*</span></label>
+                            <select name="project_id" class="form-select usage-project-select" id="usageV2ProjectSelect" required>
+                                <option value="">Select project</option>
+                                {% for p in projects %}
+                                <option value="{{ p.id }}">{{ p.name }}{% if p.client %} &mdash; {{ p.client }}{% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Stage <span class="text-danger">*</span></label>
+                            <select name="stage_id" class="form-select usage-stage-select" id="usageV2StageSelect" required>
+                                <option value="">Select stage</option>
+                                {% for s in stages %}
+                                <option value="{{ s.id }}" data-project="{{ s.project_id }}">{{ s.project.name }} &rarr; {{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Date</label>
+                            <input type="date" name="date" class="form-control usage-date-input" value="{{ today }}">
+                        </div>
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small text-muted">Material items</span>
+                        <span class="fw-semibold small text-muted text-uppercase">Material Items</span>
                         <button type="button" class="btn btn-sm btn-outline-success" id="addUsageItem">
                             <i class="fas fa-plus me-1"></i>Add item
                         </button>
                     </div>
                     <div id="usageItems" class="vstack gap-2 mb-3">
                     <div class="usage-item border rounded p-2 bg-light">
-                    <div class="mb-2">
-                        <label class="form-label fw-semibold">Material <span class="text-danger">*</span></label>
+                    <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small mb-1">Material <span class="text-danger">*</span></label>
                         <select name="item_material_id[]" class="form-select usage-material-select" id="usageV2MaterialSelect" required data-hdc-dialog-skip="true">
                             <option value="">Select material</option>
                             {% for m in materials %}
@@ -73,38 +84,41 @@
                         </select>
                         <div class="form-text usage-available-text" id="usageV2AvailableText">Available: —</div>
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label fw-semibold">Purchase Order <span class="text-danger">*</span></label>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold small mb-1">Purchase Order <span class="text-danger">*</span></label>
                         <select name="item_purchase_id[]" class="form-select usage-purchase-select" id="usageV2PurchaseSelect" required data-hdc-dialog-skip="true">
                             <option value="">Select material and project first</option>
                         </select>
                         <div class="form-text usage-po-text" id="usageV2POText">PO details: —</div>
                     </div>
-                    <div class="d-flex gap-2 align-items-end">
-                        <div class="flex-grow-1">
-                            <label class="form-label fw-semibold">Quantity <span class="text-danger">*</span></label>
-                            <input type="number" min="0.01" step="0.01" name="item_quantity[]" id="usageV2QtyInput" class="form-control usage-qty-input" required data-hdc-dialog-skip="true">
-                            <div class="form-text text-danger d-none usage-qty-error" id="usageV2QtyError">Exceeds available stock.</div>
-                        </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small mb-1">Quantity <span class="text-danger">*</span></label>
+                        <input type="number" min="0.01" step="0.01" name="item_quantity[]" id="usageV2QtyInput" class="form-control usage-qty-input" required data-hdc-dialog-skip="true">
+                        <div class="form-text text-danger d-none usage-qty-error" id="usageV2QtyError">Exceeds available stock.</div>
+                    </div>
+                    <div class="col-md-1 text-end">
                         <button type="button" class="btn btn-outline-danger btn-sm remove-usage-item" title="Remove item" disabled>
                             <i class="fas fa-trash"></i>
                         </button>
                     </div>
                     </div>
                     </div>
+                    </div>
 
-                    <div class="mb-2">
-                        <label class="form-label fw-semibold">Date</label>
-                        <input type="date" name="date" class="form-control usage-date-input" value="{{ today }}">
+                    <div class="row g-3 align-items-end pt-2 border-top">
+                        <div class="col-md-9">
+                            <label class="form-label fw-semibold">Notes</label>
+                            <input type="text" name="notes" class="form-control usage-notes-input" placeholder="Optional notes">
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-mint w-100">
+                                <i class="fas fa-save me-1"></i>Record Usage
+                            </button>
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold">Notes</label>
-                        <input type="text" name="notes" class="form-control usage-notes-input" placeholder="Optional notes">
-                    </div>
-                    <button type="submit" class="btn btn-mint w-100">
-                        <i class="fas fa-save me-1"></i>Record Usage
-                    </button>
                 </form>
+                    </div>
+                </div>
             </div>
         </div>
 
