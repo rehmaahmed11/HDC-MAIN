@@ -5,7 +5,7 @@
   "hdc/core/schema.py": {
     "_ensure_cashflow_schema": 244,
     "_ensure_tool_rental_schema": 479,
-    "_run_migrations": 1004
+    "_run_migrations": 1005
   },
   "hdc/routes/accounts.py": {
     "hdc_accounts": 441,

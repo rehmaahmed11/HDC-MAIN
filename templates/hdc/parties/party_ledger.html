@@ -15,6 +15,12 @@
         {% if party.note %}<div class="small text-muted">{{ party.note }}</div>{% endif %}
     </div>
     <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('hdc_party_ledger_print', party_id=party.id) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-print me-1"></i>Print / PDF
+        </a>
+        <a href="{{ url_for('hdc_party_ledger_export_xlsx', party_id=party.id) }}" class="btn btn-outline-success btn-sm">
+            <i class="fas fa-file-excel me-1"></i>Download XLSX
+        </a>
         {% if (current_user.role or '')|trim|lower in ('admin', 'accountant') %}
         <a href="{{ url_for('hdc_accounts_entries', party_name=party.name) }}" class="btn btn-sm btn-outline-primary">
             <i class="fas fa-receipt me-1"></i>All Entries

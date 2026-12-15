@@ -591,3 +591,24 @@ def register(app):
             db.session.commit()
             flash(f'Subcontractor "{sub.name}" {"activated" if sub.active_status else "suspended"}.', 'success')
             return redirect(url_for('hdc_subcontractors'))
+
+        @app.route('/hdc/parties/<int:party_id>/export.xlsx')
+        @login_required
+        def hdc_party_ledger_export_xlsx(party_id):
+            from flask import send_file
+            from hdc.models import CashFlowParty
+            from hdc.services.export_reports import build_party_ledger_xlsx, get_party_ledger_chronological
+            party = CashFlowParty.query.get_or_404(party_id)
+            items = get_party_ledger_chronological(party.id)
+            buf = build_party_ledger_xlsx(party, items)
+            return send_file(buf, as_attachment=True, download_name=f'party_{party.id}_ledger.xlsx',
+                             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        @app.route('/hdc/parties/<int:party_id>/print')
+        @login_required
+        def hdc_party_ledger_print(party_id):
+            from hdc.models import CashFlowParty
+            from hdc.services.export_reports import get_party_ledger_chronological
+            party = CashFlowParty.query.get_or_404(party_id)
+            items = get_party_ledger_chronological(party.id)
+            return render_template('parties/party_ledger_print.html', party=party, items=items)
