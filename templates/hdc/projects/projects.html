@@ -10,15 +10,20 @@
     {% if hdc_page_allowed('project_create', 'write') and hdc_record_allowed('hdc_project', none, 'create') %}<a href="{{ url_for('hdc_add_project') }}" class="btn btn-mint btn-sm"><i class="fas fa-plus me-1"></i>New Project</a>{% endif %}
 </div>
 
-<div class="card hdc-card">
-<div class="table-responsive">
-<table class="table hdc-table">
-    <thead><tr>
+{% macro render_project_box(title, icon, badge_cls, box_projects, empty_msg, max_h='360px') %}
+<div class="card hdc-card mb-3">
+<div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+    <span><i class="fas {{ icon }} me-2"></i>{{ title }}</span>
+    <span class="badge {{ badge_cls }}">{{ box_projects|length }}</span>
+</div>
+<div class="table-responsive" style="max-height: {{ max_h }}; overflow-y: auto;">
+<table class="table hdc-table mb-0">
+    <thead class="sticky-top bg-white"><tr>
         <th>Code</th><th>Name</th><th>Client / Owner</th><th>Location</th><th>Type</th>
         {% if hdc_page_allowed('project_financials') %}<th>Contract Value</th><th>Received</th><th>Net Profit</th>{% endif %}<th>Status</th><th></th>
     </tr></thead>
     <tbody>
-    {% for p in projects %}
+    {% for p in box_projects %}
     <tr {{ p|hdc_row_attrs }}>
         <td><span class="badge bg-secondary">{{ p.project_code }}</span></td>
         <td><strong><a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="text-decoration-none hdc-name-link" title="Open project detail">{{ p.name }}</a></strong></td>
@@ -45,10 +50,10 @@
         {% endif %}
         <td>
             {% set st_low = (p.status or 'Active')|lower %}
-            {% set badge_cls = 'bg-success' if st_low in ['active', 'running'] else ('bg-warning text-dark' if st_low in ['stopped', 'on hold', 'hold', 'paused'] else 'bg-secondary') %}
+            {% set st_badge_cls = 'bg-success' if st_low in ['active', 'running'] else ('bg-warning text-dark' if st_low in ['stopped', 'on hold', 'hold', 'paused'] else 'bg-secondary') %}
             {% if hdc_page_allowed('project_detail', 'write') and hdc_record_allowed('hdc_project', p.id, 'write') %}
             <div class="dropdown">
-                <button class="btn btn-sm dropdown-toggle badge {{ badge_cls }} border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <button class="btn btn-sm dropdown-toggle badge {{ st_badge_cls }} border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                     {{ p.status or 'Active' }}
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
@@ -63,7 +68,7 @@
                 </ul>
             </div>
             {% else %}
-            <span class="badge {{ badge_cls }}">{{ p.status or 'Active' }}</span>
+            <span class="badge {{ st_badge_cls }}">{{ p.status or 'Active' }}</span>
             {% endif %}
         </td>
         <td>
@@ -73,13 +78,33 @@
         </td>
     </tr>
     {% else %}
-    <tr {{ p|hdc_row_attrs }}><td colspan="10" class="text-center text-muted py-4">No accessible projects. {% if hdc_page_allowed('project_create', 'write') and hdc_record_allowed('hdc_project', none, 'create') %}<a href="{{ url_for('hdc_add_project') }}">Add one</a>{% endif %}</td></tr>
+    <tr><td colspan="10" class="text-center text-muted py-3">{{ empty_msg }}</td></tr>
     {% endfor %}
     </tbody>
 </table>
 </div>
-{% include 'shared/_pagination.html' %}
 </div>
+{% endmacro %}
+
+{% set active_projects = [] %}
+{% set stopped_projects = [] %}
+{% set completed_projects = [] %}
+{% for p in projects %}
+    {% set s = (p.status or 'Active')|lower|trim %}
+    {% if s in ['active', 'running'] %}
+        {% set _ = active_projects.append(p) %}
+    {% elif s == 'completed' %}
+        {% set _ = completed_projects.append(p) %}
+    {% else %}
+        {% set _ = stopped_projects.append(p) %}
+    {% endif %}
+{% endfor %}
+
+{{ render_project_box('Active / Running Projects', 'fa-play-circle text-success', 'bg-success', active_projects, 'No active projects.', '380px') }}
+{{ render_project_box('Stopped Projects', 'fa-pause-circle text-warning', 'bg-warning text-dark', stopped_projects, 'No stopped projects.', '280px') }}
+{{ render_project_box('Completed Projects', 'fa-check-circle text-secondary', 'bg-secondary', completed_projects, 'No completed projects.', '280px') }}
+
+{% include 'shared/_pagination.html' %}
 <div class="alert alert-info small mt-3">
     <i class="fas fa-link me-1"></i><strong>Projects ↔ Parties integration:</strong> Each project's Client / Owner is auto-linked to <a href="{{ url_for('hdc_parties', category='client') }}">Parties → Clients / Owners</a>. Creating a project creates the Party if missing; the Party page shows all projects + combined receivable. The reverse also works: open a party and choose <em>New Project</em> to create a project already linked to that client. Use <a href="{{ url_for('hdc_parties') }}">Sync Project Clients</a> to backfill old projects.
 </div>
