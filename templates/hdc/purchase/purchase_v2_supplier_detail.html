@@ -13,6 +13,14 @@
     <span class="badge {% if (supplier.status or 'active') == 'active' %}bg-success{% else %}bg-warning text-dark{% endif %}">
         {{ (supplier.status or 'active')|title }}
     </span>
+    <div class="ms-auto d-flex flex-wrap gap-2">
+        <a href="{{ url_for('hdc_purchase_v2_supplier_print', supplier_id=supplier.id) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-print me-1"></i>Print / PDF
+        </a>
+        <a href="{{ url_for('hdc_purchase_v2_supplier_export_xlsx', supplier_id=supplier.id) }}" class="btn btn-sm btn-outline-success">
+            <i class="fas fa-file-excel me-1"></i>Download XLSX
+        </a>
+    </div>
 </div>
 
 <!-- KPI Row -->
