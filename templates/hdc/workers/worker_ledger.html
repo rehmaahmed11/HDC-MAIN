@@ -3,6 +3,14 @@
 {% block page_heading %}{{ w.name }} <span class="badge bg-secondary ms-2 fs-6">{{ w.worker_code }}</span>{% endblock %}
 
 {% block content %}
+<div class="d-flex flex-wrap justify-content-end gap-2 mt-1 mb-2">
+    <a href="{{ url_for('hdc_worker_ledger_print', wid=w.id) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-print me-1"></i>Print / PDF
+    </a>
+    <a href="{{ url_for('hdc_worker_ledger_export_xlsx', wid=w.id) }}" class="btn btn-outline-success btn-sm">
+        <i class="fas fa-file-excel me-1"></i>Download XLSX
+    </a>
+</div>
 <div class="row g-3 mt-1">
     <div class="col-6 col-md-2">
         <div class="kpi-card kpi-green">

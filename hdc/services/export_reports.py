@@ -148,3 +148,32 @@ def build_subcontractor_ledger_xlsx(sub, items):
         for i in items
     ]
     return _styled_workbook(sub.name, headers, rows)
+
+
+def get_worker_ledger_chronological(worker_id):
+    """Return all worker ledger entries sorted chronologically (oldest -> newest)."""
+    from hdc.models import WorkerLedger
+    entries = (
+        WorkerLedger.query
+        .filter_by(worker_id=worker_id, is_void=False)
+        .order_by(WorkerLedger.date.asc(), WorkerLedger.id.asc())
+        .all()
+    )
+    return [
+        {
+            'date': e.date or '',
+            'type': (e.entry_type or 'entry').replace('_', ' ').title(),
+            'description': e.notes or '',
+            'amount': float(e.amount or 0),
+        }
+        for e in entries
+    ]
+
+
+def build_worker_ledger_xlsx(worker, items):
+    headers = ['Date', 'Type', 'Description', 'Amount (PKR)']
+    rows = [
+        [str(i['date'] or ''), i['type'], i['description'], i['amount']]
+        for i in items
+    ]
+    return _styled_workbook(worker.name, headers, rows)

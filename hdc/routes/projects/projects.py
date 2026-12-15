@@ -540,3 +540,24 @@ def register(app):
             sub = Subcontractor.query.get_or_404(sid)
             items = get_subcontractor_ledger_chronological(sub.id)
             return render_template('subcontractors/subcontractor_ledger_print.html', sub=sub, items=items)
+
+        @app.route('/hdc/workers/<int:wid>/ledger/export.xlsx')
+        @login_required
+        def hdc_worker_ledger_export_xlsx(wid):
+            from flask import send_file
+            from hdc.models import Worker
+            from hdc.services.export_reports import build_worker_ledger_xlsx, get_worker_ledger_chronological
+            w = Worker.query.get_or_404(wid)
+            items = get_worker_ledger_chronological(w.id)
+            buf = build_worker_ledger_xlsx(w, items)
+            return send_file(buf, as_attachment=True, download_name=f'worker_{w.id}_ledger.xlsx',
+                             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        @app.route('/hdc/workers/<int:wid>/ledger/print')
+        @login_required
+        def hdc_worker_ledger_print(wid):
+            from hdc.models import Worker
+            from hdc.services.export_reports import get_worker_ledger_chronological
+            w = Worker.query.get_or_404(wid)
+            items = get_worker_ledger_chronological(w.id)
+            return render_template('workers/worker_ledger_print.html', w=w, items=items)
