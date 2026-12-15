@@ -48,30 +48,23 @@ def build_projects_xlsx(projects, include_financials=True):
 
 
 def get_stage_ledger_chronological(stage_id):
-    """Return stage expenses and material usages sorted chronologically (oldest -> newest)."""
+    """Return all stage events chronologically using the canonical stage event ledger."""
+    from hdc.models import Stage
+    from hdc.services.reporting import _build_stage_event_ledger
+
+    stage = Stage.query.get(stage_id)
+    if not stage:
+        return []
+    rows, _totals, _grand_total = _build_stage_event_ledger(stage)
     items = []
-    exps = Expense.query.filter_by(stage_id=stage_id, is_void=False).all()
-    for e in exps:
+    for r in rows:
         items.append({
-            'date': e.date,
-            'sort_id': e.id,
-            'type': 'Expense',
-            'description': getattr(e, 'notes', None) or getattr(e, 'title', None) or (e.category.name if e.category else 'Expense'),
-            'qty': '',
-            'amount': float(e.amount or 0),
+            'date': r.get('date') or '',
+            'type': r.get('category') or r.get('type') or '',
+            'description': r.get('description') or r.get('details') or '',
+            'qty': r.get('qty') if r.get('qty') not in (None, '') else '',
+            'amount': float(r.get('amount') or 0),
         })
-    usages = UsageLogV2.query.filter_by(stage_id=stage_id, is_void=False).all()
-    for u in usages:
-        mat_name = u.material.name if u.material else 'Material'
-        items.append({
-            'date': u.date,
-            'sort_id': u.id,
-            'type': 'Material Usage',
-            'description': f'{mat_name}' + (f' ({u.notes})' if u.notes else ''),
-            'qty': float(u.quantity or 0),
-            'amount': float(u.cost or 0),
-        })
-    items.sort(key=lambda x: (x['date'] or '', x['sort_id']))
     return items
 
 
