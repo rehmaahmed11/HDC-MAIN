@@ -22,6 +22,7 @@ class Subcontractor(db.Model):
     lump_sum_amount     = db.Column(db.Float, default=0.0)
     retention_percentage= db.Column(db.Float, default=0.0)
     work_done_percentage= db.Column(db.Float, default=0.0)
+    active_status       = db.Column(db.Boolean, default=True)
     created_at          = db.Column(db.DateTime, default=_pkt_now_naive)
 
     payments = db.relationship('SubcontractPayment', backref='subcontractor', lazy=True, cascade='all, delete-orphan')

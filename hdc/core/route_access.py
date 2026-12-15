@@ -72,7 +72,7 @@ WRITE_ENDPOINTS = {
     'hdc_attendance', 'hdc_bulk_add_stages', 'hdc_cashflow',
     'hdc_cashflow_reconciliation', 'hdc_cashflow_register', 'hdc_delete_attendance',
     'hdc_delete_owner_payment', 'hdc_delete_stage', 'hdc_edit_attendance',
-    'hdc_edit_project', 'hdc_project_set_status', 'hdc_edit_stage', 'hdc_edit_worker',
+    'hdc_edit_project', 'hdc_project_set_status', 'hdc_subcontractor_edit', 'hdc_subcontractor_toggle', 'hdc_edit_stage', 'hdc_edit_worker',
     'hdc_estimation', 'hdc_expense_categories', 'hdc_expense_delete',
     'hdc_expense_edit', 'hdc_expenses', 'hdc_formulas',
     'hdc_loan_close', 'hdc_loan_movement', 'hdc_loan_new',
