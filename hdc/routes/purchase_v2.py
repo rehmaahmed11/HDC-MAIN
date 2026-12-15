@@ -1213,7 +1213,7 @@ def register(app):
         total_qty = float(sum(float(r.quantity or 0.0) for r in rows))
         delivery_total_count = int(db.session.query(func.count(Delivery.id))
                                    .filter(Delivery.is_void == False).scalar() or 0)
-        projects = Project.query.order_by(Project.name.asc()).all()
+        from hdc.services.lookups import active_projects_query; projects = active_projects_query().order_by(Project.name.asc()).all()
         stages = Stage.query.order_by(Stage.name.asc()).all()
         suppliers = Supplier.query.filter(Supplier.is_void == False).order_by(Supplier.name.asc()).all()
         # One read serves three things on this page: the PO dropdown, the
@@ -1392,7 +1392,7 @@ def register(app):
         rows = q.order_by(*usage_sort).all()
         total_qty = float(sum(float(r.quantity or 0.0) for r in rows))
         total_cost = float(sum(float(r.cost or 0.0) for r in rows))
-        projects = Project.query.order_by(Project.name.asc()).all()
+        from hdc.services.lookups import active_projects_query; projects = active_projects_query().order_by(Project.name.asc()).all()
         stages = Stage.query.order_by(Stage.name.asc()).all()
         materials = MaterialV2.query.filter_by(is_void=False).order_by(MaterialV2.name.asc()).all()
         stock_rows = []
@@ -1446,7 +1446,7 @@ def register(app):
             flash('Selected stage does not belong to selected project.', 'danger')
             return redirect(url_for('hdc_purchase_v2_stock', project_id=project_id, material_id=material_id))
 
-        projects = Project.query.order_by(Project.name.asc()).all()
+        from hdc.services.lookups import active_projects_query; projects = active_projects_query().order_by(Project.name.asc()).all()
         stages = Stage.query.order_by(Stage.name.asc()).all()
         materials = MaterialV2.query.filter(MaterialV2.is_void == False).order_by(MaterialV2.name.asc()).all()
         if category_id is not None:

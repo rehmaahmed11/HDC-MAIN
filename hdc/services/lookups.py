@@ -106,3 +106,18 @@ def _next_office_staff_code():
         if last.isdigit():
             max_n = max(max_n, int(last))
     return f"{prefix}{(max_n + 1):06d}"
+
+
+def active_projects_query():
+    """Return a Project query filtered to Active/Running projects only."""
+    from sqlalchemy import func
+    from hdc.models import Project
+    return Project.query.filter(
+        func.lower(func.trim(func.coalesce(Project.status, 'active'))).in_(('active', 'running'))
+    )
+
+
+def active_workers_query():
+    """Return a Worker query filtered to active (non-suspended) workers only."""
+    from hdc.models import Worker
+    return Worker.query.filter(Worker.active_status == True)

@@ -233,7 +233,8 @@ def register(app):
         # needed the company/non-company split moved to the CF Register, so only
         # the flat account list (for the filter dropdown) is passed down.
         accounts = _list_accounts_with_balances()
-        projects_list = Project.query.order_by(Project.name.asc()).all()
+        from hdc.services.lookups import active_projects_query
+        projects_list = active_projects_query().order_by(Project.name.asc()).all()
 
         pg_query = _cashflow_filter_query(flt)
         pg_query['per_day'] = per_day
