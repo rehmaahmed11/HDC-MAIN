@@ -460,6 +460,7 @@ def _run_migrations():
             "ALTER TABLE hdc_expense ADD COLUMN void_reason VARCHAR(250)",
             "ALTER TABLE hdc_expense ADD COLUMN voided_at DATETIME",
             "ALTER TABLE hdc_subcontractor ADD COLUMN stage_id INTEGER REFERENCES hdc_stage(id)",
+            "ALTER TABLE hdc_subcontractor ADD COLUMN active_status BOOLEAN DEFAULT 1",
             "ALTER TABLE hdc_subcontractor ADD COLUMN phone VARCHAR(30)",
             "ALTER TABLE hdc_subcontractor ADD COLUMN subcontractor_code VARCHAR(20)",
             "ALTER TABLE hdc_subcontractor ADD COLUMN work_done_percentage FLOAT DEFAULT 0",
