@@ -1,3 +1,4 @@
+from hdc.services.lookups import active_projects_query, active_workers_query
 """HDC routes: Unified Accounts pages and personal management.
 
 Moved verbatim from hdc_erp.py; each handler keeps its
@@ -308,8 +309,8 @@ def register(app):
 
         accounts = _list_accounts_with_balances()
         form_accounts = _list_accounts_with_balances(include_inactive=True)
-        projects_list = Project.query.order_by(Project.name.asc()).all()
-        workers_list = Worker.query.order_by(Worker.active_status.desc(), Worker.name.asc()).all()
+        projects_list = active_projects_query().order_by(Project.name.asc()).all()
+        workers_list = active_workers_query().order_by(Worker.name.asc()).all()
         office_staff_list = OfficeStaff.query.order_by(OfficeStaff.active_status.desc(), OfficeStaff.name.asc()).all()
         suppliers_list = Supplier.query.filter(Supplier.is_void == False).order_by(Supplier.name.asc()).all()
         subcontractors_list = Subcontractor.query.order_by(Subcontractor.name.asc()).all()
