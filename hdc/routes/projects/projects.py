@@ -519,3 +519,45 @@ def register(app):
             supplier = Supplier.query.get_or_404(supplier_id)
             items = get_supplier_ledger_chronological(supplier.id)
             return render_template('purchase/supplier_ledger_print.html', supplier=supplier, items=items)
+
+        @app.route('/hdc/subcontractors/<int:sid>/ledger/export.xlsx')
+        @login_required
+        def hdc_subcontractor_ledger_export_xlsx(sid):
+            from flask import send_file
+            from hdc.models import Subcontractor
+            from hdc.services.export_reports import build_subcontractor_ledger_xlsx, get_subcontractor_ledger_chronological
+            sub = Subcontractor.query.get_or_404(sid)
+            items = get_subcontractor_ledger_chronological(sub.id)
+            buf = build_subcontractor_ledger_xlsx(sub, items)
+            return send_file(buf, as_attachment=True, download_name=f'subcontractor_{sub.id}_ledger.xlsx',
+                             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        @app.route('/hdc/subcontractors/<int:sid>/ledger/print')
+        @login_required
+        def hdc_subcontractor_ledger_print(sid):
+            from hdc.models import Subcontractor
+            from hdc.services.export_reports import get_subcontractor_ledger_chronological
+            sub = Subcontractor.query.get_or_404(sid)
+            items = get_subcontractor_ledger_chronological(sub.id)
+            return render_template('subcontractors/subcontractor_ledger_print.html', sub=sub, items=items)
+
+        @app.route('/hdc/workers/<int:wid>/ledger/export.xlsx')
+        @login_required
+        def hdc_worker_ledger_export_xlsx(wid):
+            from flask import send_file
+            from hdc.models import Worker
+            from hdc.services.export_reports import build_worker_ledger_xlsx, get_worker_ledger_chronological
+            w = Worker.query.get_or_404(wid)
+            items = get_worker_ledger_chronological(w.id)
+            buf = build_worker_ledger_xlsx(w, items)
+            return send_file(buf, as_attachment=True, download_name=f'worker_{w.id}_ledger.xlsx',
+                             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        @app.route('/hdc/workers/<int:wid>/ledger/print')
+        @login_required
+        def hdc_worker_ledger_print(wid):
+            from hdc.models import Worker
+            from hdc.services.export_reports import get_worker_ledger_chronological
+            w = Worker.query.get_or_404(wid)
+            items = get_worker_ledger_chronological(w.id)
+            return render_template('workers/worker_ledger_print.html', w=w, items=items)

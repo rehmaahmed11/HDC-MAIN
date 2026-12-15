@@ -48,30 +48,23 @@ def build_projects_xlsx(projects, include_financials=True):
 
 
 def get_stage_ledger_chronological(stage_id):
-    """Return stage expenses and material usages sorted chronologically (oldest -> newest)."""
+    """Return all stage events chronologically using the canonical stage event ledger."""
+    from hdc.models import Stage
+    from hdc.services.reporting import _build_stage_event_ledger
+
+    stage = Stage.query.get(stage_id)
+    if not stage:
+        return []
+    rows, _totals, _grand_total = _build_stage_event_ledger(stage)
     items = []
-    exps = Expense.query.filter_by(stage_id=stage_id, is_void=False).all()
-    for e in exps:
+    for r in rows:
         items.append({
-            'date': e.date,
-            'sort_id': e.id,
-            'type': 'Expense',
-            'description': getattr(e, 'notes', None) or getattr(e, 'title', None) or (e.category.name if e.category else 'Expense'),
-            'qty': '',
-            'amount': float(e.amount or 0),
+            'date': r.get('date') or '',
+            'type': r.get('category') or r.get('type') or '',
+            'description': r.get('description') or r.get('details') or '',
+            'qty': r.get('qty') if r.get('qty') not in (None, '') else '',
+            'amount': float(r.get('amount') or 0),
         })
-    usages = UsageLogV2.query.filter_by(stage_id=stage_id, is_void=False).all()
-    for u in usages:
-        mat_name = u.material.name if u.material else 'Material'
-        items.append({
-            'date': u.date,
-            'sort_id': u.id,
-            'type': 'Material Usage',
-            'description': f'{mat_name}' + (f' ({u.notes})' if u.notes else ''),
-            'qty': float(u.quantity or 0),
-            'amount': float(u.cost or 0),
-        })
-    items.sort(key=lambda x: (x['date'] or '', x['sort_id']))
     return items
 
 
@@ -126,3 +119,61 @@ def build_supplier_ledger_xlsx(supplier, items):
     ]
     return _styled_workbook(supplier.name, headers, rows)
 
+
+
+def get_subcontractor_ledger_chronological(sub_id):
+    """Return all subcontractor events sorted chronologically (oldest -> newest)."""
+    from hdc.models import SubcontractEvent
+    events = (
+        SubcontractEvent.query
+        .filter_by(subcontractor_id=sub_id)
+        .order_by(SubcontractEvent.event_date.asc(), SubcontractEvent.id.asc())
+        .all()
+    )
+    return [
+        {
+            'date': e.event_date or '',
+            'type': (e.event_type or 'event').replace('_', ' ').title(),
+            'description': e.description or e.notes or '',
+            'amount': float(e.amount or 0),
+        }
+        for e in events
+    ]
+
+
+def build_subcontractor_ledger_xlsx(sub, items):
+    headers = ['Date', 'Event Type', 'Description', 'Amount (PKR)']
+    rows = [
+        [str(i['date'] or ''), i['type'], i['description'], i['amount']]
+        for i in items
+    ]
+    return _styled_workbook(sub.name, headers, rows)
+
+
+def get_worker_ledger_chronological(worker_id):
+    """Return all worker ledger entries sorted chronologically (oldest -> newest)."""
+    from hdc.models import WorkerLedger
+    entries = (
+        WorkerLedger.query
+        .filter_by(worker_id=worker_id, is_void=False)
+        .order_by(WorkerLedger.date.asc(), WorkerLedger.id.asc())
+        .all()
+    )
+    return [
+        {
+            'date': e.date or '',
+            'type': (e.entry_type or 'entry').replace('_', ' ').title(),
+            'description': e.notes or '',
+            'amount': float(e.amount or 0),
+        }
+        for e in entries
+    ]
+
+
+def build_worker_ledger_xlsx(worker, items):
+    headers = ['Date', 'Type', 'Description', 'Amount (PKR)']
+    rows = [
+        [str(i['date'] or ''), i['type'], i['description'], i['amount']]
+        for i in items
+    ]
+    return _styled_workbook(worker.name, headers, rows)
