@@ -3,6 +3,14 @@
 {% block page_heading %}Subcontractor Ledger{% endblock %}
 
 {% block content %}
+<div class="d-flex flex-wrap justify-content-end gap-2 mt-2 mb-2">
+    <a href="{{ url_for('hdc_subcontractor_ledger_print', sid=sub.id) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-print me-1"></i>Print / PDF
+    </a>
+    <a href="{{ url_for('hdc_subcontractor_ledger_export_xlsx', sid=sub.id) }}" class="btn btn-outline-success btn-sm">
+        <i class="fas fa-file-excel me-1"></i>Download XLSX
+    </a>
+</div>
 <div class="card hdc-card mt-2 mb-3">
     <div class="card-body py-2">
         <form method="GET" class="d-flex gap-2 align-items-center flex-wrap">

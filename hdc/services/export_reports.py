@@ -119,3 +119,32 @@ def build_supplier_ledger_xlsx(supplier, items):
     ]
     return _styled_workbook(supplier.name, headers, rows)
 
+
+
+def get_subcontractor_ledger_chronological(sub_id):
+    """Return all subcontractor events sorted chronologically (oldest -> newest)."""
+    from hdc.models import SubcontractEvent
+    events = (
+        SubcontractEvent.query
+        .filter_by(subcontractor_id=sub_id)
+        .order_by(SubcontractEvent.event_date.asc(), SubcontractEvent.id.asc())
+        .all()
+    )
+    return [
+        {
+            'date': e.event_date or '',
+            'type': (e.event_type or 'event').replace('_', ' ').title(),
+            'description': e.description or e.notes or '',
+            'amount': float(e.amount or 0),
+        }
+        for e in events
+    ]
+
+
+def build_subcontractor_ledger_xlsx(sub, items):
+    headers = ['Date', 'Event Type', 'Description', 'Amount (PKR)']
+    rows = [
+        [str(i['date'] or ''), i['type'], i['description'], i['amount']]
+        for i in items
+    ]
+    return _styled_workbook(sub.name, headers, rows)
