@@ -127,12 +127,12 @@ def get_subcontractor_ledger_chronological(sub_id):
     events = (
         SubcontractEvent.query
         .filter_by(subcontractor_id=sub_id)
-        .order_by(SubcontractEvent.event_date.asc(), SubcontractEvent.id.asc())
+        .order_by(SubcontractEvent.created_at.asc(), SubcontractEvent.id.asc())
         .all()
     )
     return [
         {
-            'date': e.event_date or '',
+            'date': e.created_at.strftime('%Y-%m-%d') if e.created_at else '',
             'type': (e.event_type or 'event').replace('_', ' ').title(),
             'description': e.description or e.notes or '',
             'amount': float(e.amount or 0),
@@ -152,11 +152,11 @@ def build_subcontractor_ledger_xlsx(sub, items):
 
 def get_worker_ledger_chronological(worker_id):
     """Return all worker ledger entries sorted chronologically (oldest -> newest)."""
-    from hdc.models import WorkerLedger
+    from hdc.models import LabourLedger
     entries = (
-        WorkerLedger.query
+        LabourLedger.query
         .filter_by(worker_id=worker_id, is_void=False)
-        .order_by(WorkerLedger.date.asc(), WorkerLedger.id.asc())
+        .order_by(LabourLedger.date.asc(), LabourLedger.id.asc())
         .all()
     )
     return [
@@ -181,11 +181,11 @@ def build_worker_ledger_xlsx(worker, items):
 
 def get_party_ledger_chronological(party_id):
     """Return party cashflow transactions sorted chronologically (oldest -> newest)."""
-    from hdc.models import CashFlowTransaction
+    from hdc.models import CashFlowEntry
     txns = (
-        CashFlowTransaction.query
+        CashFlowEntry.query
         .filter_by(party_id=party_id, is_void=False)
-        .order_by(CashFlowTransaction.date.asc(), CashFlowTransaction.id.asc())
+        .order_by(CashFlowEntry.date_posted.asc(), CashFlowEntry.id.asc())
         .all()
     )
     items = []
@@ -197,9 +197,9 @@ def get_party_ledger_chronological(party_id):
         debit = 0.0 if is_in else amt
         running += debit - credit
         items.append({
-            'date': t.date or '',
-            'type': (t.txn_type or t.direction or 'entry').replace('_', ' ').title(),
-            'description': t.notes or t.reference or '',
+            'date': t.date_posted or '',
+            'type': (t.direction or 'entry').replace('_', ' ').title(),
+            'description': t.note or t.description or t.reference or '',
             'debit': debit,
             'credit': credit,
             'balance': running,
