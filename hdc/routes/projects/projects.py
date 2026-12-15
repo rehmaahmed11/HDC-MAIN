@@ -561,3 +561,33 @@ def register(app):
             w = Worker.query.get_or_404(wid)
             items = get_worker_ledger_chronological(w.id)
             return render_template('workers/worker_ledger_print.html', w=w, items=items)
+
+        @app.route('/hdc/subcontractors/<int:sid>/edit', methods=['POST'])
+        @_money_write_required()
+        def hdc_subcontractor_edit(sid):
+            from hdc.models import Subcontractor
+            from hdc.services.audit import log_action
+            sub = Subcontractor.query.get_or_404(sid)
+            name = (request.form.get('name') or '').strip()
+            if not name:
+                flash('Subcontractor name is required.', 'danger')
+                return redirect(url_for('hdc_subcontractors'))
+            sub.name = name
+            sub.phone = (request.form.get('phone') or '').strip()
+            sub.work_type = (request.form.get('work_type') or '').strip()
+            log_action(current_user, 'update', f'{current_user.username.title()} updated subcontractor #{sub.id}: {sub.name}', 'subcontractor', sub.id)
+            db.session.commit()
+            flash(f'Subcontractor "{sub.name}" updated.', 'success')
+            return redirect(url_for('hdc_subcontractors'))
+
+        @app.route('/hdc/subcontractors/<int:sid>/toggle', methods=['POST'])
+        @_money_write_required()
+        def hdc_subcontractor_toggle(sid):
+            from hdc.models import Subcontractor
+            from hdc.services.audit import log_action
+            sub = Subcontractor.query.get_or_404(sid)
+            sub.active_status = not bool(sub.active_status if sub.active_status is not None else True)
+            log_action(current_user, 'update', f'{current_user.username.title()} {"activated" if sub.active_status else "suspended"} subcontractor #{sub.id}: {sub.name}', 'subcontractor', sub.id)
+            db.session.commit()
+            flash(f'Subcontractor "{sub.name}" {"activated" if sub.active_status else "suspended"}.', 'success')
+            return redirect(url_for('hdc_subcontractors'))

@@ -79,7 +79,11 @@
                 {% set is_assigned = s.stage_rel and (s.stage_rel.execution_mode or 'company') == 'subcontractor' %}
                 <tr {{ s|hdc_row_attrs }}>
                     <td><span class="badge bg-secondary">{{ s.subcontractor_code or ('SUB-' ~ s.id) }}</span></td>
-                    <td><a class="text-decoration-none fw-bold" href="{{ url_for('hdc_subcontractor_ledger', sid=s.id) }}">{{ s.name }}</a></td>
+                    <td>
+                        <a class="text-decoration-none fw-bold" href="{{ url_for('hdc_subcontractor_ledger', sid=s.id) }}">{{ s.name }}</a>
+                        {% set sub_active = s.active_status if s.active_status is not none else true %}
+                        <span class="badge ms-1 {% if sub_active %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ 'Active' if sub_active else 'Suspended' }}</span>
+                    </td>
                     <td class="small text-muted">{{ s.phone or '—' }}</td>
                     <td class="small text-muted">{{ s.work_type or '—' }}</td>
                     <td>{{ s.project.name if s.project else '—' }}</td>
@@ -117,6 +121,21 @@
                         <a href="{{ url_for('hdc_subcontractor_ledger', sid=s.id) }}" class="btn btn-xs btn-outline-dark btn-sm ms-1" title="Open Subcontractor Ledger" aria-label="Open Subcontractor Ledger">
                             <i class="fas fa-book"></i>
                         </a>
+                        <button type="button" class="btn btn-xs btn-outline-secondary btn-sm ms-1"
+                                title="Edit Subcontractor" aria-label="Edit Subcontractor"
+                                data-sub-id="{{ s.id }}"
+                                data-sub-name="{{ s.name }}"
+                                data-sub-phone="{{ s.phone or '' }}"
+                                data-sub-work-type="{{ s.work_type or '' }}"
+                                onclick="openEditSubcontractorModal(this)">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        {% set sub_active = s.active_status if s.active_status is not none else true %}
+                        <form method="POST" action="{{ url_for('hdc_subcontractor_toggle', sid=s.id) }}" class="d-inline" data-hdc-dialog>
+                            <button type="submit" class="btn btn-xs btn-sm ms-1 {% if sub_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}" title="{% if sub_active %}Suspend Subcontractor{% else %}Activate Subcontractor{% endif %}">
+                                {% if sub_active %}Suspend{% else %}Activate{% endif %}
+                            </button>
+                        </form>
                         {% if s.stage_id %}
                         <a href="{{ url_for('hdc_stage_ledger', sid=s.stage_id) }}" class="btn btn-xs btn-outline-secondary btn-sm ms-1" title="Open Stage Ledger" aria-label="Open Stage Ledger">
                             <i class="fas fa-list"></i>
@@ -147,5 +166,47 @@ document.addEventListener('DOMContentLoaded', function () {
     if (stage) stage.addEventListener('change', function () { this.form.submit(); });
 
 });
+</script>
+
+<div class="modal fade" id="editSubcontractorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST" id="editSubcontractorForm" data-hdc-dialog>
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Subcontractor</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Name <span class="text-danger">*</span></label>
+                        <input type="text" name="name" id="editSubName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Phone</label>
+                        <input type="text" name="phone" id="editSubPhone" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Work Type / Trade</label>
+                        <input type="text" name="work_type" id="editSubWorkType" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-mint">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+window.openEditSubcontractorModal = function (btn) {
+    var form = document.getElementById('editSubcontractorForm');
+    if (!form) return;
+    form.action = '/hdc/subcontractors/' + btn.getAttribute('data-sub-id') + '/edit';
+    document.getElementById('editSubName').value = btn.getAttribute('data-sub-name') || '';
+    document.getElementById('editSubPhone').value = btn.getAttribute('data-sub-phone') || '';
+    document.getElementById('editSubWorkType').value = btn.getAttribute('data-sub-work-type') || '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('editSubcontractorModal')).show();
+};
 </script>
 {% endblock %}
