@@ -191,6 +191,47 @@ def register(app):
             flash(f'{project.name} marked {canonical}.', 'success')
             return redirect(url_for('hdc_projects'))
 
+        @app.route('/hdc/projects/export.xlsx')
+        @login_required
+        def hdc_projects_export_xlsx():
+            from flask import send_file
+            from hdc.services.export_reports import build_projects_xlsx
+            projects = Project.query.order_by(Project.created_at.desc(), Project.id.desc()).all()
+            inc_fin = permission_for(current_user, 'project_financials') is not False
+            if inc_fin:
+                _apply_aggregated_project_costs(projects)
+            buf = build_projects_xlsx(projects, include_financials=inc_fin)
+            return send_file(buf, as_attachment=True, download_name='all_projects.xlsx',
+                             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        @app.route('/hdc/projects/print')
+        @login_required
+        def hdc_projects_print():
+            projects = Project.query.order_by(Project.created_at.desc(), Project.id.desc()).all()
+            inc_fin = permission_for(current_user, 'project_financials') is not False
+            if inc_fin:
+                _apply_aggregated_project_costs(projects)
+            return render_template('projects/projects_print.html', projects=projects, include_financials=inc_fin)
+
+        @app.route('/hdc/stage/<int:sid>/ledger/export.xlsx')
+        @login_required
+        def hdc_stage_ledger_export_xlsx(sid):
+            from flask import send_file
+            from hdc.services.export_reports import build_stage_ledger_xlsx, get_stage_ledger_chronological
+            stage = Stage.query.get_or_404(sid)
+            items = get_stage_ledger_chronological(stage.id)
+            buf = build_stage_ledger_xlsx(stage, items)
+            return send_file(buf, as_attachment=True, download_name=f'stage_{stage.id}_ledger.xlsx',
+                             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        @app.route('/hdc/stage/<int:sid>/ledger/print')
+        @login_required
+        def hdc_stage_ledger_print(sid):
+            from hdc.services.export_reports import get_stage_ledger_chronological
+            stage = Stage.query.get_or_404(sid)
+            items = get_stage_ledger_chronological(stage.id)
+            return render_template('projects/stage_ledger_print.html', stage=stage, items=items)
+
         @app.route('/hdc/projects/add', methods=['GET', 'POST'])
         @_money_write_required()
         @login_required
@@ -457,3 +498,24 @@ def register(app):
         def hdc_api_project_stages(pid):
             stages = Stage.query.filter_by(project_id=pid).order_by(Stage.id).all()
             return jsonify([{'id': s.id, 'name': s.name} for s in stages])
+
+        @app.route('/hdc/purchase-v2/suppliers/<int:supplier_id>/export.xlsx')
+        @login_required
+        def hdc_purchase_v2_supplier_export_xlsx(supplier_id):
+            from flask import send_file
+            from hdc.models import Supplier
+            from hdc.services.export_reports import build_supplier_ledger_xlsx, get_supplier_ledger_chronological
+            supplier = Supplier.query.get_or_404(supplier_id)
+            items = get_supplier_ledger_chronological(supplier.id)
+            buf = build_supplier_ledger_xlsx(supplier, items)
+            return send_file(buf, as_attachment=True, download_name=f'supplier_{supplier.id}_ledger.xlsx',
+                             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+        @app.route('/hdc/purchase-v2/suppliers/<int:supplier_id>/print')
+        @login_required
+        def hdc_purchase_v2_supplier_print(supplier_id):
+            from hdc.models import Supplier
+            from hdc.services.export_reports import get_supplier_ledger_chronological
+            supplier = Supplier.query.get_or_404(supplier_id)
+            items = get_supplier_ledger_chronological(supplier.id)
+            return render_template('purchase/supplier_ledger_print.html', supplier=supplier, items=items)

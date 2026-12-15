@@ -8,11 +8,19 @@
         <div class="small text-muted">Project: {{ p.name if p else 'Project #' ~ s.project_id }} | Stage Status: {{ s.status }}</div>
         <div class="small text-muted">Chronological ledger: oldest on top, PKT timestamps</div>
     </div>
-    {% if p and hdc_page_allowed('project_detail') %}
-    <a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="btn btn-outline-secondary btn-sm">
-        <i class="fas fa-arrow-left me-1"></i>Back to Project
-    </a>
-    {% endif %}
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('hdc_stage_ledger_print', sid=s.id) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-print me-1"></i>Print / PDF
+        </a>
+        <a href="{{ url_for('hdc_stage_ledger_export_xlsx', sid=s.id) }}" class="btn btn-outline-success btn-sm">
+            <i class="fas fa-file-excel me-1"></i>Download XLSX
+        </a>
+        {% if p and hdc_page_allowed('project_detail') %}
+        <a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Back to Project
+        </a>
+        {% endif %}
+    </div>
 </div>
 
 <div class="row g-3 mb-3">

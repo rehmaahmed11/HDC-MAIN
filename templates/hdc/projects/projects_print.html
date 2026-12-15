@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>All Projects — Print / PDF</title>
+<style>
+  body { font-family: Arial, sans-serif; font-size: 12px; color: #1a1a1a; margin: 20px; }
+  h2 { margin: 0 0 4px 0; }
+  .meta { color: #555; margin-bottom: 14px; font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+  th { background: #1e3a5f; color: #fff; }
+  .num { text-align: right; }
+  .btn-print { padding: 6px 14px; background: #1e3a5f; color: #fff; border: none; border-radius: 4px; cursor: pointer; margin-bottom: 12px; }
+  @media print { .btn-print { display: none; } }
+</style>
+</head>
+<body>
+  <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
+  <h2>All Projects</h2>
+  <div class="meta">Total Projects: {{ projects|length }}</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Code</th><th>Name</th><th>Client / Owner</th><th>Location</th><th>Type</th>
+        {% if include_financials %}<th class="num">Contract Value</th><th class="num">Received</th><th class="num">Net Profit</th>{% endif %}
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in projects %}
+      <tr>
+        <td>{{ p.project_code }}</td>
+        <td>{{ p.name }}</td>
+        <td>{{ p.client or '—' }}</td>
+        <td>{{ p.location or '—' }}</td>
+        <td>{{ p.contract_type or '—' }}</td>
+        {% if include_financials %}
+        <td class="num">{{ "{:,.0f}".format(p.owner_contract_value or 0) }}</td>
+        <td class="num">{{ "{:,.0f}".format(p.total_received or 0) }}</td>
+        <td class="num">{{ "{:,.0f}".format(p.net_profit or 0) }}</td>
+        {% endif %}
+        <td>{{ p.status or 'Active' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
