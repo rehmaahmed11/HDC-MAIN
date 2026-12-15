@@ -165,10 +165,16 @@
     </div>
 </div>
 
-<div class="card hdc-card">
-<div class="table-responsive">
-<table class="table hdc-table">
-    <thead><tr>
+{% macro render_worker_box(title, icon, badge_cls, box_workers, empty_msg, max_h='420px') %}
+<div class="card hdc-card mb-3">
+<div class="card-header hdc-card-header d-flex justify-content-between align-items-center">
+    <span><i class="fas {{ icon }} me-2"></i>{{ title }}</span>
+    <span class="badge {{ badge_cls }}">{{ box_workers|length }}</span>
+</div>
+<div class="table-responsive" style="max-height: {{ max_h }}; overflow-y: auto;">
+
+<table class="table hdc-table mb-0">
+    <thead class="sticky-top bg-white"><tr>
         <th>Code</th><th>Name</th><th>Role</th><th>Daily Wage</th><th>Hourly Rate</th>
         <th class="text-success">Total Earned</th>
         <th class="text-warning">Advanced</th>
@@ -176,7 +182,7 @@
         <th>Status</th><th></th>
     </tr></thead>
     <tbody>
-    {% for w in workers %}
+    {% for w in box_workers %}
     <tr {{ w|hdc_row_attrs }} data-worker-id="{{ w.id }}" data-worker-name="{{ (w.name or '')|lower }}" data-worker-code="{{ (w.worker_code or '')|lower }}" data-worker-role="{{ (w.role_type or '')|lower }}"
         data-worker-code-raw="{{ w.worker_code }}"
         data-worker-name-raw="{{ w.name }}"
@@ -239,12 +245,19 @@
         </td>
     </tr>
     {% else %}
-    <tr {{ w|hdc_row_attrs }}><td colspan="10" class="text-center text-muted py-4">No workers. Add one to get started.</td></tr>
+    <tr><td colspan="10" class="text-center text-muted py-3">{{ empty_msg }}</td></tr>
     {% endfor %}
     </tbody>
 </table>
 </div>
 </div>
+{% endmacro %}
+
+{% set active_workers = workers|selectattr('active_status')|list %}
+{% set suspended_workers = workers|rejectattr('active_status')|list %}
+
+{{ render_worker_box('Active Workers', 'fa-user-check text-success', 'bg-success', active_workers, 'No active workers.', '420px') }}
+{{ render_worker_box('Suspended Workers', 'fa-user-slash text-warning', 'bg-warning text-dark', suspended_workers, 'No suspended workers.', '300px') }}
 {% endblock %}
 {% block extra_js %}
 <script>
