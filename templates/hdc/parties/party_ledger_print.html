@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Party Ledger — {{ party.name }}</title>
+<style>
+  body { font-family: Arial, sans-serif; font-size: 12px; color: #1a1a1a; margin: 20px; }
+  h2 { margin: 0 0 4px 0; }
+  .meta { color: #555; margin-bottom: 14px; font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+  th { background: #1e3a5f; color: #fff; }
+  .num { text-align: right; }
+  .btn-print { padding: 6px 14px; background: #1e3a5f; color: #fff; border: none; border-radius: 4px; cursor: pointer; margin-bottom: 12px; }
+  @media print { .btn-print { display: none; } }
+</style>
+</head>
+<body>
+  <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
+  <h2>Party Ledger: {{ party.name }}</h2>
+  <div class="meta">Chronological Order (Oldest to Newest) &bull; {{ items|length }} entries</div>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Type</th><th>Description</th><th class="num">Debit (PKR)</th><th class="num">Credit (PKR)</th><th class="num">Balance (PKR)</th></tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+      <tr>
+        <td>{{ it.date or '—' }}</td>
+        <td>{{ it.type }}</td>
+        <td>{{ it.description }}</td>
+        <td class="num">{{ "{:,.2f}".format(it.debit or 0) }}</td>
+        <td class="num">{{ "{:,.2f}".format(it.credit or 0) }}</td>
+        <td class="num">{{ "{:,.2f}".format(it.balance or 0) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" style="text-align:center;">No entries found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

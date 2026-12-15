@@ -177,3 +177,40 @@ def build_worker_ledger_xlsx(worker, items):
         for i in items
     ]
     return _styled_workbook(worker.name, headers, rows)
+
+
+def get_party_ledger_chronological(party_id):
+    """Return party cashflow transactions sorted chronologically (oldest -> newest)."""
+    from hdc.models import CashFlowTransaction
+    txns = (
+        CashFlowTransaction.query
+        .filter_by(party_id=party_id, is_void=False)
+        .order_by(CashFlowTransaction.date.asc(), CashFlowTransaction.id.asc())
+        .all()
+    )
+    items = []
+    running = 0.0
+    for t in txns:
+        amt = float(t.amount or 0)
+        is_in = (t.direction or '').lower() in ('in', 'receive', 'receipt', 'credit')
+        credit = amt if is_in else 0.0
+        debit = 0.0 if is_in else amt
+        running += debit - credit
+        items.append({
+            'date': t.date or '',
+            'type': (t.txn_type or t.direction or 'entry').replace('_', ' ').title(),
+            'description': t.notes or t.reference or '',
+            'debit': debit,
+            'credit': credit,
+            'balance': running,
+        })
+    return items
+
+
+def build_party_ledger_xlsx(party, items):
+    headers = ['Date', 'Type', 'Description', 'Debit (PKR)', 'Credit (PKR)', 'Balance (PKR)']
+    rows = [
+        [str(i['date'] or ''), i['type'], i['description'], i['debit'], i['credit'], i['balance']]
+        for i in items
+    ]
+    return _styled_workbook(party.name, headers, rows)
