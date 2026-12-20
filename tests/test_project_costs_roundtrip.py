@@ -382,6 +382,31 @@ class ProjectCostsRoundtripTest(IsolatedAppTest):
         self.assertIn(f"{steel['amount']:,.0f}", self._html_money(html),
                       'the drilled panel total must match the row that was clicked')
 
+    def test_drilled_item_shows_net_quantity_in_footer(self):
+        with self.app.app_context():
+            steel = next(i for i in project_items(self.project_id)['rows']
+                         if i['name'] == 'Steel Bar 12mm')
+        html = self._get(f'/hdc/projects/{self.project_id}/costs?view=item&item={steel["key"]}')
+        detail = html.split('id="item-entries"', 1)[1].split('</tfoot>', 1)[0]
+        self.assertIn('Total qty: 190.00 kg', detail)
+        self.assertRegex(detail, r'Total for this item</td>\s*<td class="text-end fw-bold">190\.00 kg</td>')
+
+    def test_drilled_item_displays_zero_and_unavailable_quantities(self):
+        with self.app.app_context():
+            steel_material = Material.query.filter_by(name='Steel Bar 12mm').first()
+            db.session.add(Purchase(project_id=self.project_id, stage_id=self.stage_a_id,
+                                    material_id=steel_material.id, entry_type='return',
+                                    qty=-190, rate=200, total=-38000, date=date.today()))
+            db.session.commit()
+            items = project_items(self.project_id)['rows']
+            steel = next(i for i in items if i['name'] == 'Steel Bar 12mm')
+            expense = next(i for i in items if i['head'] == 'expense')
+        for item, expected in ((steel, '0.00 kg'), (expense, '—')):
+            html = self._get(f'/hdc/projects/{self.project_id}/costs?view=item&item={item["key"]}')
+            detail = html.split('id="item-entries"', 1)[1].split('</tfoot>', 1)[0]
+            self.assertIn(f'Total qty: {expected}', detail)
+            self.assertIn(f'<td class="text-end fw-bold">{expected}</td>', detail)
+
     def test_drill_in_lists_only_that_items_entries(self):
         with self.app.app_context():
             items = project_items(self.project_id)

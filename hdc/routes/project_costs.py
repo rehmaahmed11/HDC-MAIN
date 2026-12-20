@@ -142,8 +142,10 @@ def register(app):
                     'head': item_rows[0]['head'],
                     'head_label': item_rows[0]['head_label'],
                     'unit': item_rows[0]['unit'],
-                    'quantity': sum(float(r['qty']) for r in item_rows
-                                    if r['qty'] is not None),
+                    'quantity': (sum(float(r['qty']) for r in item_rows
+                                     if r['qty'] is not None)
+                                 if any(r['qty'] is not None for r in item_rows)
+                                 else None),
                     'amount': total,
                     'entry_count': len(item_rows),
                 }
