@@ -1,0 +1,22 @@
+<style>
+@media print {
+    @page { size: A4 landscape; margin: 12mm; }
+    #sidebar, #sidebarBackdrop, .topbar, #flashMessages, .cost-no-print,
+    .main-content .tools-subnav, .main-content .tools-subnav-wrap { display: none !important; }
+    html, body, #wrapper, #page-content, .main-content { background: #fff !important; color: #111 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+    #page-content { position: static !important; }
+    .cost-print-heading { display: block !important; border-bottom: 2px solid #333; margin-bottom: 12px; padding-bottom: 8px; }
+    .cost-print-heading h1 { font-size: 18pt; margin: 0 0 4px; }
+    .cost-print-heading p { font-size: 9pt; margin: 2px 0; }
+    .card, .kpi-card { box-shadow: none !important; border: 1px solid #ccc !important; background: #fff !important; color: #111 !important; }
+    .table-responsive { overflow: visible !important; }
+    table { width: 100% !important; font-size: 8pt; border-collapse: collapse; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    th, td { color: #111 !important; border-bottom: 1px solid #ddd !important; padding: 4px !important; overflow-wrap: anywhere; }
+    a { color: inherit !important; text-decoration: none !important; }
+    .pc-stage-panel.collapse { display: block !important; height: auto !important; visibility: visible !important; }
+    .progress { display: none !important; }
+    .badge, .text-muted, .text-success, .text-danger, .text-warning { color: #333 !important; }
+}
+</style>
