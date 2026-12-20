@@ -35,6 +35,7 @@ from hdc.services.project_costs import (
     project_cost_summary,
     project_entries,
     project_items,
+    item_group_key,
     project_stages,
 )
 
@@ -126,7 +127,14 @@ def register(app):
                 project.id, stage_id=flt['stage_id'],
                 date_from=flt['date_from'], date_to=flt['date_to'])
             item_rows = [r for r in detail['rows']
-                         if f"{r['head']}::{(r['source'] or '-').strip()}" == flt['item']]
+                         if item_group_key(r) == flt['item']]
+            # Old bookmarks did not contain the unit. Resolve them only when
+            # they identify one group, never combine incompatible units.
+            if not item_rows and not flt['item'].startswith('v2-'):
+                legacy = [r for r in detail['rows']
+                          if f"{r['head']}::{(r['source'] or '-').strip()}" == flt['item']]
+                if len({item_group_key(r) for r in legacy}) == 1:
+                    item_rows = legacy
             if item_rows:
                 total = sum(r['impact'] for r in item_rows)
                 focused_item = {

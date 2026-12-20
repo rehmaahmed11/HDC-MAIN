@@ -35,6 +35,7 @@ import io
 import re
 import unittest
 from datetime import date, datetime, timedelta
+from unittest.mock import patch
 
 from hdc.extensions import db
 from hdc.models.accounts import Account, Expense, ExpenseCategory
@@ -272,6 +273,59 @@ class ProjectCostsRoundtripTest(IsolatedAppTest):
         self.assertEqual(item['entry_count'], 3, '2 purchases + 1 return')
         self.assertAlmostEqual(item['amount'], STEEL_1 + STEEL_2 + RETURN, places=2)
         self.assertAlmostEqual(item['quantity'], 190.0, places=2)  # 100 + 100 - 10
+
+    def test_net_average_weights_quantity_and_subtracts_return(self):
+        with self.app.app_context():
+            item = next(i for i in project_items(self.project_id)['rows']
+                        if i['name'] == 'Steel Bar 12mm')
+            stage = next(s for s in project_stages(self.project_id)['stages']
+                         if s['id'] == self.stage_a_id)
+            stage_item = next(i for i in stage['rows'] if i['name'] == item['name'])
+        self.assertAlmostEqual(item['avg_rate'], 48000 / 190)
+        self.assertAlmostEqual(stage_item['avg_rate'], 48000 / 190)
+
+    def test_same_name_different_materials_are_not_combined(self):
+        with self.app.app_context():
+            for unit, amount in [('bags', 1200), ('kg', 2400)]:
+                material = Material(name='Steel Bar 12mm', unit=unit)
+                db.session.add(material)
+                db.session.flush()
+                db.session.add(Purchase(project_id=self.project_id, stage_id=self.stage_a_id,
+                                        material_id=material.id, entry_type='purchase',
+                                        qty=10, rate=amount / 10, total=amount, date=date.today()))
+            db.session.commit()
+            items = [i for i in project_items(self.project_id)['rows']
+                     if i['name'] == 'Steel Bar 12mm']
+        self.assertEqual(len(items), 3)  # Includes a different material with the same unit.
+        self.assertEqual(len({i['key'] for i in items}), 3)
+        for item in items:
+            html = self._get(f'/hdc/projects/{self.project_id}/costs?view=item&item={item["key"]}')
+            self.assertEqual(html.count('PUR#'), item['entry_count'])
+        # A legacy name-only bookmark must not merge multiple groups.
+        html = self._get(f'/hdc/projects/{self.project_id}/costs?view=item&item=material::Steel%20Bar%2012mm')
+        self.assertIn('That item has no entries in the current filter', html)
+
+    def test_average_uses_quantity_not_number_of_entries(self):
+        from hdc.services.project_costs import _entry
+        rows = [_entry(head='material', dt=None, stage_id=None, stage_name=None,
+                       source='Test', details='', qty=qty, unit='kg', amount=amount, ref='test')
+                for qty, amount in ((1, 100), (9, 1800))]
+        data = {'rows': rows, 'grand_total': 1900, 'head_totals': {}, 'entry_count': 2}
+        with patch('hdc.services.project_costs.project_entries', return_value=data):
+            self.assertEqual(project_items(self.project_id)['rows'][0]['avg_rate'], 190)
+
+    def test_no_average_when_quantity_zero_or_cost_unquantified(self):
+        from hdc.services.project_costs import _entry
+        def row(qty, amount):
+            return _entry(head='material', dt=None, stage_id=None, stage_name=None,
+                          source='Test', details='', qty=qty, unit='kg', amount=amount, ref='test')
+        for rows in ([row(10, 100), row(-10, -100)],
+                     [row(10, 100), row(0, 50)],
+                     [row(10, 100), row(None, 50)]):
+            data = {'rows': rows, 'grand_total': sum(r['impact'] for r in rows),
+                    'head_totals': {}, 'entry_count': len(rows)}
+            with patch('hdc.services.project_costs.project_entries', return_value=data):
+                self.assertIsNone(project_items(self.project_id)['rows'][0]['avg_rate'])
 
     def test_item_shares_sum_to_one_hundred_percent(self):
         with self.app.app_context():

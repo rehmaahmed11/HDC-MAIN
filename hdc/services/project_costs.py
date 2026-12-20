@@ -30,6 +30,8 @@ link at all.
 from __future__ import annotations
 
 from collections import OrderedDict
+import base64
+import json
 from datetime import date
 
 from sqlalchemy import func
@@ -66,7 +68,7 @@ HEAD_LABELS = {
 # ---------------------------------------------------------------------------
 def _entry(*, head, dt, stage_id, stage_name, source, details, qty=None,
            unit=None, rate=None, amount, ref, entity=None, row_id=None,
-           signed=True):
+           signed=True, group_id=None):
     """One cost row, in the shape every view below consumes."""
     amount = float(amount or 0.0)
     return {
@@ -86,6 +88,7 @@ def _entry(*, head, dt, stage_id, stage_name, source, details, qty=None,
         'ref': ref or '-',
         '_hdc_entity': entity,
         '_hdc_id': row_id,
+        '_group_id': group_id,
     }
 
 
@@ -129,7 +132,7 @@ def _labour_entries(pid, sid_filter, stage_names):
             rate=(float(t.wage_calculated or 0.0) / hours) if hours else None,
             amount=t.wage_calculated or 0.0,
             ref=f'TIME#{t.id}',
-            entity='hdc_time_entry', row_id=t.id,
+            entity='hdc_time_entry', row_id=t.id, group_id=f'worker:{t.worker_id}',
         ))
 
     # legacy attendance that has no time entry (same rule as aggregation)
@@ -152,7 +155,7 @@ def _labour_entries(pid, sid_filter, stage_names):
             rate=(float(a.total_wage or 0.0) / hrs) if hrs else None,
             amount=a.total_wage or 0.0,
             ref=f'ATT#{a.id}',
-            entity='hdc_attendance', row_id=a.id,
+            entity='hdc_attendance', row_id=a.id, group_id=f'worker:{a.worker_id}',
         ))
     return rows
 
@@ -178,7 +181,7 @@ def _material_entries(pid, sid_filter, stage_names):
             rate=p.rate,
             amount=p.total or 0.0,
             ref=f'PUR#{p.id}',
-            entity='hdc_purchase', row_id=p.id,
+            entity='hdc_purchase', row_id=p.id, group_id=f'material-v1:{p.material_id}',
         ))
 
     uq = (UsageLogV2.query
@@ -200,7 +203,7 @@ def _material_entries(pid, sid_filter, stage_names):
             rate=(cost / qty) if qty else None,
             amount=cost,
             ref=f'USEV2#{u.id}',
-            entity='hdc_usage_log_v2', row_id=u.id,
+            entity='hdc_usage_log_v2', row_id=u.id, group_id=f'material-v2:{u.material_id}',
         ))
     return rows
 
@@ -248,7 +251,7 @@ def _subcontract_entries(pid, sid_filter, stage_names):
             details=pay.notes or 'Subcontract payment',
             amount=pay.amount or 0.0,
             ref=f'SUBP#{pay.id}',
-            entity='hdc_subcontract_payment', row_id=pay.id,
+            entity='hdc_subcontract_payment', row_id=pay.id, group_id=f'subcontractor:{sub.id}',
         ))
     return rows
 
@@ -312,6 +315,18 @@ def _epoch():
 # ---------------------------------------------------------------------------
 # items
 # ---------------------------------------------------------------------------
+def item_group(row):
+    """Keep distinct records and incompatible units in separate groups."""
+    return (row['head'], (row['source'] or '-').strip(),
+            (row['unit'] or '').strip(), row.get('_group_id'))
+
+
+def item_group_key(row):
+    """Stable, URL-safe key, including the unit to keep drill-downs exact."""
+    raw = json.dumps(item_group(row), ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    return 'v2-' + base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+
+
 def project_items(project_id, *, stage_id=None, head=None, date_from=None,
                   date_to=None):
     """Cost grouped by the thing that was consumed.
@@ -327,12 +342,11 @@ def project_items(project_id, *, stage_id=None, head=None, date_from=None,
 
     bucket = OrderedDict()
     for r in data['rows']:
-        # grouping key: the head plus the name that identifies the item
-        key = (r['head'], (r['source'] or '-').strip())
+        key = item_group(r)
         item = bucket.get(key)
         if item is None:
             item = bucket[key] = {
-                'key': f'{key[0]}::{key[1]}',
+                'key': item_group_key(r),
                 'head': r['head'],
                 'head_label': r['head_label'],
                 'name': key[1],
@@ -340,8 +354,7 @@ def project_items(project_id, *, stage_id=None, head=None, date_from=None,
                 'quantity': 0.0,
                 'amount': 0.0,
                 'entry_count': 0,
-                'rate_total': 0.0,
-                'rate_count': 0,
+                '_unquantified_cost': False,
                 'stages': OrderedDict(),
                 'first_date': r['dt'],
                 'last_date': r['dt'],
@@ -350,9 +363,8 @@ def project_items(project_id, *, stage_id=None, head=None, date_from=None,
         item['entry_count'] += 1
         if r['qty'] is not None:
             item['quantity'] += float(r['qty'])
-        if r['rate'] is not None:
-            item['rate_total'] += float(r['rate'])
-            item['rate_count'] += 1
+        if not r['qty'] and r['impact']:
+            item['_unquantified_cost'] = True
         if r['stage_name'] and r['stage_name'] != '-':
             item['stages'][r['stage_name']] = item['stages'].get(r['stage_name'], 0.0) + r['impact']
         if r['dt']:
@@ -364,7 +376,12 @@ def project_items(project_id, *, stage_id=None, head=None, date_from=None,
     grand = data['grand_total'] or 0.0
     items = []
     for item in bucket.values():
-        item['avg_rate'] = (item['rate_total'] / item['rate_count']) if item['rate_count'] else None
+        # Net cost per net unit weights each entry by quantity and naturally
+        # subtracts returns. A non-quantified charge cannot be allocated safely.
+        item['avg_rate'] = (item['amount'] / item['quantity']
+                            if item['quantity'] and not item['_unquantified_cost']
+                            else None)
+        del item['_unquantified_cost']
         item['stage_count'] = len(item['stages'])
         item['stages'] = [{'name': n, 'amount': a} for n, a in item['stages'].items()]
         item['share_pct'] = (item['amount'] / grand * 100.0) if grand else 0.0

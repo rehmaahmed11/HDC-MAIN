@@ -159,7 +159,7 @@
 {% if item_view %}
 <div class="d-flex justify-content-between align-items-center mb-2">
     <h5 class="mb-0">By item — what the project actually consumed</h5>
-    <span class="text-muted small">{{ item_view.item_count }} item(s) · click a row to see its entries</span>
+    <span class="text-muted small">{{ item_view.item_count }} item(s) · click a row to see its entries · net average = net amount ÷ net quantity</span>
 </div>
 
 <div class="card hdc-card">
@@ -171,7 +171,7 @@
                     <th>Category</th>
                     <th>Unit</th>
                     <th class="text-end">Qty</th>
-                    <th class="text-end">Rate (avg)</th>
+                    <th class="text-end">Rate (net avg)</th>
                     <th class="text-end">Amount</th>
                     <th style="min-width:120px;">% of cost</th>
                     <th>Stages</th>
@@ -382,7 +382,7 @@
                     <thead>
                         <tr>
                             <th>Item</th><th>Category</th><th>Unit</th>
-                            <th class="text-end">Qty</th><th class="text-end">Rate (avg)</th>
+                            <th class="text-end">Qty</th><th class="text-end">Rate (net avg)</th>
                             <th class="text-end">Amount</th><th></th>
                         </tr>
                     </thead>
