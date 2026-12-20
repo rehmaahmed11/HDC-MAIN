@@ -239,7 +239,7 @@
             </span>
             <div class="small text-muted mt-1">
                 {{ focused_item.entry_count }} entries ·
-                {% if focused_item.quantity %}{{ '{:,.2f}'.format(focused_item.quantity) }} {{ focused_item.unit }} · {% endif %}
+                Total qty: {% if focused_item.quantity is not none %}{{ '{:,.2f}'.format(focused_item.quantity) }}{% if focused_item.unit %} {{ focused_item.unit }}{% endif %}{% else %}—{% endif %} ·
                 PKR {{ '{:,.0f}'.format(focused_item.amount) }}
             </div>
         </div>
@@ -271,7 +271,9 @@
             </tbody>
             <tfoot>
                 <tr class="table-light">
-                    <td colspan="6" class="fw-semibold">Total for this item</td>
+                    <td colspan="4" class="fw-semibold">Total for this item</td>
+                    <td class="text-end fw-bold">{% if focused_item.quantity is not none %}{{ '{:,.2f}'.format(focused_item.quantity) }}{% if focused_item.unit %} {{ focused_item.unit }}{% endif %}{% else %}—{% endif %}</td>
+                    <td></td>
                     <td class="text-end fw-bold text-success">{{ '{:,.0f}'.format(focused_item.amount) }}</td>
                     <td></td>
                 </tr>
