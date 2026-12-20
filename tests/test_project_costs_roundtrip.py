@@ -65,6 +65,19 @@ VOIDED = 987654.0          # must never appear anywhere
 
 
 class ProjectCostsRoundtripTest(IsolatedAppTest):
+    def test_cost_print_controls_and_context(self):
+        for view in ('item', 'entry', 'stage'):
+            response = self.client.get(f'/hdc/projects/{self.project_id}/costs?view={view}&date_from=2024-01-01')
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b'Print / PDF', response.data)
+            self.assertIn(b'2024-01-01', response.data)
+            self.assertIn(b'pc-stage-panel.collapse', response.data)
+        for head in ('labour', 'material', 'expense'):
+            response = self.client.get(f'/hdc/cost-entries/project/{self.project_id}/{head}')
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b'Print / PDF', response.data)
+            self.assertIn(b'cost-print-heading', response.data)
+
     def setUp(self):
         super().setUp()
         with self.app.app_context():

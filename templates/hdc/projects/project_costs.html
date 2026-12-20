@@ -2,6 +2,8 @@
 {% block title %}{{ p.name }} — Costs{% endblock %}
 {% block page_heading %}Project Costs{% endblock %}
 
+{% block extra_css %}{% include "shared/_cost_print_styles.html" %}{% endblock %}
+
 {% block content %}
 {#
   Project → Costs (by item / by entry / by stage).
@@ -21,7 +23,13 @@
   the back button, and can be tested without a browser.
 #}
 {% from "shared/_section_nav.html" import section_nav with context %}
-{{ section_nav('projects', 'projects') }}
+<div class="cost-no-print">{{ section_nav('projects', 'projects') }}</div>
+
+<div class="cost-print-heading d-none">
+    <h1>Project Costs — {{ p.name }}</h1>
+    <p>Project {{ p.project_code or p.id }} · {{ {'item': 'By item', 'entry': 'By entry', 'stage': 'By stage'}[flt.view] }}</p>
+    <p>Period: {{ flt.date_from.isoformat() if flt.date_from else 'All dates' }} to {{ flt.date_to.isoformat() if flt.date_to else 'present' }}{% if flt.view != 'stage' %} · Category: {{ head_labels.get(flt.head, 'All categories') }} · Stage: {% for opt in stage_options if flt.stage_id == opt.id %}{{ opt.name }}{% else %}All stages{% endfor %}{% endif %}</p>
+</div>
 
 
 {# ---------- header ---------- #}
@@ -35,7 +43,8 @@
             Project {{ p.project_code or p.id }} · cost breakdown by item, entry and stage
         </div>
     </div>
-    <div class="d-flex flex-wrap gap-2">
+    <div class="d-flex flex-wrap gap-2 cost-no-print">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="fas fa-print me-1"></i>Print / PDF</button>
         <a href="{{ url_for('hdc_project_detail', pid=p.id) }}" class="btn btn-mint btn-sm">
             <i class="fas fa-arrow-left me-1"></i>Back to Project
         </a>
@@ -89,7 +98,7 @@
 </div>
 
 {# ---------- view switch + filters ---------- #}
-<div class="card hdc-card mb-3"><div class="card-body">
+<div class="card hdc-card mb-3 cost-no-print"><div class="card-body">
     <div class="d-flex flex-wrap gap-2 align-items-end">
         <div>
             <label class="form-label small text-muted d-block mb-1">View</label>
@@ -235,7 +244,7 @@
             </div>
         </div>
         <a href="{{ url_for('hdc_project_costs', pid=p.id, **qs_with(item=None)) }}"
-           class="btn btn-outline-secondary btn-sm"><i class="fas fa-xmark me-1"></i>Close</a>
+           class="btn btn-outline-secondary btn-sm cost-no-print"><i class="fas fa-xmark me-1"></i>Close</a>
     </div>
     <div class="table-responsive">
         <table class="table hdc-table table-sm align-middle mb-0">
@@ -325,7 +334,7 @@
 {% if stages %}
 <div class="d-flex justify-content-between align-items-center mb-2">
     <h5 class="mb-0">By stage — expand a stage to see what it consumed</h5>
-    <button type="button" class="btn btn-sm btn-outline-secondary"
+    <button type="button" class="btn btn-sm btn-outline-secondary cost-no-print"
             data-hdc-collapse-group=".pc-stage-panel"
             data-expand-label="Expand all" data-collapse-label="Collapse all">
         <i class="fas fa-angles-down me-1" data-hdc-collapse-icon aria-hidden="true"></i>
@@ -338,7 +347,7 @@
     <div class="card hdc-card mb-2">
         <div class="card-body py-2">
             <div class="d-flex flex-wrap align-items-center gap-3">
-                <button type="button" class="btn btn-sm btn-outline-secondary"
+                <button type="button" class="btn btn-sm btn-outline-secondary cost-no-print"
                         data-bs-toggle="collapse" data-bs-target="#pc-stage-{{ st.id }}"
                         aria-expanded="false" aria-controls="pc-stage-{{ st.id }}">
                     <i class="fas fa-chevron-down" aria-hidden="true"></i>
@@ -391,7 +400,7 @@
                             <td class="text-end">{{ '{:,.2f}'.format(it.avg_rate) if it.avg_rate is not none else '—' }}</td>
                             <td class="text-end fw-semibold">{{ '{:,.0f}'.format(it.amount) }}</td>
                             <td class="text-end">
-                                <a class="small text-decoration-none"
+                                <a class="small text-decoration-none cost-no-print"
                                    href="{{ url_for('hdc_project_costs', pid=p.id, **qs_with(view='entry', stage_id=st.id, head=it.head)) }}">
                                     entries ›
                                 </a>

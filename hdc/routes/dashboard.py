@@ -639,5 +639,6 @@ def register(app):
             value_format='currency',
             show_table_footer=True,
             breakdown_totals=None,
-            back_url=back_url
+            back_url=back_url,
+            is_cost_detail=True
         )
