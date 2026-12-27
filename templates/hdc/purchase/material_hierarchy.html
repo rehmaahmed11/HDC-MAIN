@@ -1,0 +1,39 @@
+{% extends "shared/base.html" %}
+{% block title %}Material hierarchy{% endblock %}
+{% block page_heading %}Material hierarchy{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div><h2>Material hierarchy</h2><p class="text-muted mb-0">Category → subcategory → material</p></div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('hdc_purchase_v2_categories') }}">Back to categories</a>
+</div>
+<div class="alert alert-info small">Classifications apply to historical project reports using the current material setup. Purchase-line category overrides remain in effect; a subcategory is shown only when it belongs to that category. Accounts material categories are separate.</div>
+<div class="card hdc-card mb-3"><div class="card-body">
+  <h5>Add a subcategory</h5>
+  <form method="post" action="{{ url_for('hdc_material_subcategory_create') }}" class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label">Category</label><select class="form-select" name="category_id" required><option value="">Choose category</option>{% for c in categories if c.status == 'active' %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">Subcategory name</label><input class="form-control" name="name" maxlength="120" placeholder="e.g. Wire" required></div>
+    <div class="col-md-2"><button class="btn btn-mint">Add</button></div>
+  </form>
+  {% if subcategories %}<details class="mt-3"><summary>Manage subcategories</summary>{% for s in subcategories %}<div class="d-flex flex-wrap gap-2 align-items-center mt-2"><form method="post" action="{{ url_for('hdc_material_subcategory_rename', subcategory_id=s.id) }}" class="d-flex gap-2 align-items-center"><span>{{ s.category.name }} →</span><input class="form-control form-control-sm" style="max-width:250px" name="name" value="{{ s.name }}" maxlength="120" required><button class="btn btn-sm btn-outline-primary">Rename</button></form><form method="post" action="{{ url_for('hdc_material_subcategory_delete', subcategory_id=s.id) }}" data-hdc-confirm="Delete this unused subcategory?"><button class="btn btn-sm btn-outline-danger">Delete</button></form></div>{% endfor %}<p class="small text-muted mt-2">Assigned subcategories must be unassigned before deletion.</p></details>{% endif %}
+</div></div>
+{% for kind, title, rows in [('v2', 'Purchase materials', materials), ('legacy', 'Legacy project materials', legacy)] %}
+<div class="card hdc-card mb-3"><div class="card-header hdc-card-header">{{ title }}</div><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Material</th><th>Unit</th><th>Classification</th></tr></thead><tbody>
+{% for m in rows %}
+{% set classification = classifications.get((kind, m.id)) %}
+{% set category_id = m.category_id if kind == 'v2' else (classification.category_id if classification else none) %}
+{% set sub_id = classification.subcategory_id if classification and classification.category_id == category_id else none %}
+<tr><td>{{ m.name }} <span class="text-muted small">#{{ m.id }}</span></td><td>{{ m.unit }}</td><td>
+<form method="post" action="{{ url_for('hdc_material_hierarchy_assign', kind=kind, material_id=m.id) }}" class="d-flex flex-wrap gap-2 align-items-center hierarchy-form">
+<select name="category_id" class="form-select form-select-sm hierarchy-category" style="max-width:200px" aria-label="Category for {{ m.name }}"><option value="">Uncategorized</option>{% for c in categories %}<option value="{{ c.id }}" {% if category_id == c.id %}selected{% endif %}>{{ c.name }}{% if c.status != 'active' %} (inactive){% endif %}</option>{% endfor %}</select>
+<select name="subcategory_id" class="form-select form-select-sm hierarchy-subcategory" style="max-width:220px" aria-label="Subcategory for {{ m.name }}"><option value="">Uncategorized subcategory</option>{% for s in subcategories %}<option value="{{ s.id }}" data-category="{{ s.category_id }}" {% if sub_id == s.id %}selected{% endif %}>{{ s.category.name }} → {{ s.name }}</option>{% endfor %}</select>
+<button class="btn btn-sm btn-outline-primary">Save</button></form></td></tr>
+{% else %}<tr><td colspan="3" class="text-muted">No materials.</td></tr>{% endfor %}
+</tbody></table></div></div>{% endfor %}
+{% endblock %}
+{% block extra_js %}<script>
+document.querySelectorAll('.hierarchy-form').forEach(function(form) {
+  const category = form.querySelector('.hierarchy-category'), sub = form.querySelector('.hierarchy-subcategory');
+  function update() { Array.from(sub.options).forEach(function(opt) { if (opt.value) opt.hidden = opt.dataset.category !== category.value; }); if (sub.selectedOptions[0] && sub.selectedOptions[0].hidden) sub.value = ''; }
+  category.addEventListener('change', update); update();
+});
+</script>{% endblock %}

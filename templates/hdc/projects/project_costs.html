@@ -27,8 +27,9 @@
 
 <div class="cost-print-heading d-none">
     <h1>Project Costs — {{ p.name }}</h1>
-    <p>Project {{ p.project_code or p.id }} · {{ {'item': 'By item', 'entry': 'By entry', 'stage': 'By stage'}[flt.view] }}</p>
-    <p>Period: {{ flt.date_from.isoformat() if flt.date_from else 'All dates' }} to {{ flt.date_to.isoformat() if flt.date_to else 'present' }}{% if flt.view != 'stage' %} · Category: {{ head_labels.get(flt.head, 'All categories') }} · Stage: {% for opt in stage_options if flt.stage_id == opt.id %}{{ opt.name }}{% else %}All stages{% endfor %}{% endif %}</p>
+    <p>Project {{ p.project_code or p.id }} · {{ {'item': 'By item', 'entry': 'By entry', 'stage': 'By stage', 'material': 'Material hierarchy'}[flt.view] }}</p>
+    {% if flt.view == 'material' %}<p>Material category: {% for c in material_category_options if flt.material_category == c.id|string %}{{ c.name }}{% else %}{{ 'Uncategorized' if flt.material_category == 'unclassified' else 'All categories' }}{% endfor %} · Subcategory: {% for sub in material_subcategory_options if flt.material_subcategory == sub.id|string %}{{ sub.name }}{% else %}{{ 'Uncategorized' if flt.material_subcategory == 'unclassified' else 'All subcategories' }}{% endfor %}</p>{% endif %}
+    <p>Period: {{ flt.date_from.isoformat() if flt.date_from else 'All dates' }} to {{ flt.date_to.isoformat() if flt.date_to else 'present' }}{% if flt.view != 'stage' %} · Category: {{ 'Material' if flt.view == 'material' else head_labels.get(flt.head, 'All categories') }} · Stage: {% for opt in stage_options if flt.stage_id == opt.id %}{{ opt.name }}{% else %}All stages{% endfor %}{% endif %}</p>
 </div>
 
 
@@ -106,7 +107,8 @@
                 {% for key, label, icon in (
                     ('item', 'By Item', 'fa-cubes'),
                     ('entry', 'By Entry', 'fa-receipt'),
-                    ('stage', 'By Stage', 'fa-layer-group')) %}
+                    ('stage', 'By Stage', 'fa-layer-group'),
+                    ('material', 'Material hierarchy', 'fa-sitemap')) %}
                 <a href="{{ url_for('hdc_project_costs', pid=p.id, **qs_with(view=key, item=None)) }}"
                    class="btn {{ 'btn-mint' if flt.view == key else 'btn-outline-secondary' }}">
                     <i class="fas {{ icon }} me-1"></i>{{ label }}
@@ -118,7 +120,7 @@
         <form method="get" action="{{ url_for('hdc_project_costs', pid=p.id) }}"
               class="d-flex flex-wrap gap-2 align-items-end">
             <input type="hidden" name="view" value="{{ flt.view }}">
-            <div>
+            {% if flt.view != 'material' %}<div>
                 <label class="form-label small text-muted mb-1" for="fHead">Category</label>
                 <select class="form-select form-select-sm" id="fHead" name="head">
                     <option value="">All categories</option>
@@ -126,7 +128,11 @@
                     <option value="{{ opt.id }}" {% if flt.head == opt.id %}selected{% endif %}>{{ opt.name }}</option>
                     {% endfor %}
                 </select>
-            </div>
+            </div>{% endif %}
+            {% if flt.view == 'material' %}
+            <div><label class="form-label small text-muted mb-1" for="fMaterialCategory">Material category</label><select class="form-select form-select-sm" id="fMaterialCategory" name="material_category"><option value="">All categories</option><option value="unclassified" {% if flt.material_category == 'unclassified' %}selected{% endif %}>Uncategorized</option>{% for c in material_category_options %}<option value="{{ c.id }}" {% if flt.material_category == c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+            <div><label class="form-label small text-muted mb-1" for="fMaterialSubcategory">Subcategory</label><select class="form-select form-select-sm" id="fMaterialSubcategory" name="material_subcategory"><option value="">All subcategories</option><option value="unclassified" {% if flt.material_subcategory == 'unclassified' %}selected{% endif %}>Uncategorized subcategory</option>{% for sub in material_subcategory_options %}<option value="{{ sub.id }}" {% if flt.material_subcategory == sub.id|string %}selected{% endif %}>{{ sub.category.name }} → {{ sub.name }}</option>{% endfor %}</select></div>
+            {% endif %}
             <div>
                 <label class="form-label small text-muted mb-1" for="fStage">Stage</label>
                 <select class="form-select form-select-sm" id="fStage" name="stage_id">
@@ -154,6 +160,20 @@
         </form>
     </div>
 </div></div>
+
+{# Material hierarchy totals use the same project material entries as other cost views. #}
+{% if material_hierarchy is not none %}
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><h5>Material costs by hierarchy</h5><span class="text-muted small">{{ material_hierarchy.entry_count }} entries · Total PKR {{ '{:,.0f}'.format(material_hierarchy.grand_total) }}</span></div>
+<div class="alert alert-light border small">Classification uses the current material hierarchy, not a historical snapshot. Legacy materials can be classified in Purchase → Categories → Manage material hierarchy. Purchase-line category overrides are respected. Quantities are shown per item and unit, never added across different units.</div>
+{% for cat in material_hierarchy.groups.values() %}
+<details class="card hdc-card mb-3" open><summary class="card-header hdc-card-header fw-bold">{{ cat.name }} <span class="float-end">PKR {{ '{:,.0f}'.format(cat.amount) }}</span></summary>
+{% for sub in cat.subgroups.values() %}
+<details class="m-3" open><summary class="fw-semibold mb-2">{{ sub.name }} <span class="float-end">PKR {{ '{:,.0f}'.format(sub.amount) }}</span></summary>
+<div class="table-responsive"><table class="table table-sm hdc-table"><thead><tr><th>Material</th><th>Unit</th><th class="text-end">Net quantity</th><th class="text-end">Net average rate</th><th class="text-end">Amount (PKR)</th><th>Entries</th></tr></thead><tbody>
+{% for it in sub['items'].values() %}<tr><td><details><summary>{{ it.name }}</summary><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Date</th><th>Stage</th><th>Details</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Ref</th></tr></thead><tbody>{% for r in it.rows %}<tr><td>{{ r.dt.strftime('%d %b %Y') if r.dt else '—' }}</td><td>{{ r.stage_name }}</td><td>{{ r.details }}</td><td>{{ '{:,.2f}'.format(r.qty) if r.qty is not none else '—' }}</td><td>{{ '{:,.2f}'.format(r.rate) if r.rate is not none else '—' }}</td><td>{{ '{:,.0f}'.format(r.amount) }}</td><td>{{ r.ref }}</td></tr>{% endfor %}</tbody></table></div></details></td><td>{{ it.unit or '—' }}</td><td class="text-end">{{ '{:,.2f}'.format(it.quantity) if it.has_qty else '—' }}</td><td class="text-end">{{ '{:,.2f}'.format(it.avg_rate) if it.avg_rate is not none else '—' }}</td><td class="text-end fw-semibold">{{ '{:,.0f}'.format(it.amount) }}</td><td>{{ it.count }}</td></tr>{% endfor %}
+</tbody></table></div></details>{% endfor %}</details>
+{% else %}<div class="card hdc-card p-3 text-muted">No material costs for this filter.</div>{% endfor %}
+{% endif %}
 
 {# ---------- VIEW: BY ITEM ---------- #}
 {% if item_view %}

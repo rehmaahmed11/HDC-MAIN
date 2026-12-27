@@ -220,3 +220,26 @@ class Purchase(db.Model):
     notes       = db.Column(db.String(200))
     activity_at = db.Column(db.DateTime, default=_pkt_now_naive)
     created_at  = db.Column(db.DateTime, default=_pkt_now_naive)
+
+
+class MaterialSubcategory(db.Model):
+    """A reporting subgroup owned by a Purchase item category."""
+    __tablename__ = 'hdc_material_subcategory'
+    __table_args__ = (db.UniqueConstraint('category_id', 'name', name='uq_material_subcategory_name'),)
+    id = db.Column(db.Integer, primary_key=True)
+    category_id = db.Column(db.Integer, db.ForeignKey('hdc_material_category.id'), nullable=False, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    category = db.relationship('MaterialCategory')
+
+
+class MaterialClassification(db.Model):
+    """Reporting classification of one legacy or Purchase V2 material master."""
+    __tablename__ = 'hdc_material_classification'
+    __table_args__ = (db.UniqueConstraint('material_kind', 'material_id', name='uq_material_classification_item'),)
+    id = db.Column(db.Integer, primary_key=True)
+    material_kind = db.Column(db.String(10), nullable=False)
+    material_id = db.Column(db.Integer, nullable=False)
+    category_id = db.Column(db.Integer, db.ForeignKey('hdc_material_category.id'), nullable=True)
+    subcategory_id = db.Column(db.Integer, db.ForeignKey('hdc_material_subcategory.id'), nullable=True)
+    category = db.relationship('MaterialCategory')
+    subcategory = db.relationship('MaterialSubcategory')

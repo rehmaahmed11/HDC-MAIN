@@ -62,7 +62,7 @@ PAGE_TREE = [
     ]},
     {'id': 'materials_section', 'label': 'Materials & Tools', 'children': [
         {'id': 'purchases', 'label': 'Purchases overview', 'paths': [r'^/hdc/purchase-v2$', r'^/hdc/purchases$', r'^/hdc/materials$', r'^/api/v2/purchase$']},
-        {'id': 'purchase_materials', 'label': 'Purchase materials & stock', 'paths': [r'^/hdc/purchase-v2/materials(?:/|$)', r'^/hdc/purchase-v2/stock$', r'^/hdc/materials(?:/|$)', r'^/hdc/api/material_stock/', r'^/api/v2/purchase/(?:materials|material-stock|material-stock-scope|material-available)(?:/|$)']},
+        {'id': 'purchase_materials', 'label': 'Purchase materials & stock', 'paths': [r'^/hdc/purchase-v2/materials(?:/|$)', r'^/hdc/purchase-v2/categories(?:/|$)', r'^/hdc/purchase-v2/stock$', r'^/hdc/materials(?:/|$)', r'^/hdc/api/material_stock/', r'^/api/v2/purchase/(?:materials|material-stock|material-stock-scope|material-available)(?:/|$)']},
         {'id': 'purchase_suppliers', 'label': 'Purchase suppliers & supplier ledger', 'paths': [r'^/hdc/purchase-v2/suppliers(?:/|$)', r'^/api/v2/purchase/(?:suppliers|supplier-ledger)(?:/|$)']},
         {'id': 'purchase_orders', 'label': 'Purchase orders & payments', 'paths': [r'^/hdc/purchase-v2/purchases(?:/|$)', r'^/api/v2/purchase/(?:purchases|payments|kpis|recalculate-stock|usage-po-options)(?:/|$)']},
         {'id': 'purchase_deliveries', 'label': 'Deliveries & transfers', 'paths': [r'^/hdc/purchase-v2/delivered(?:/|$)', r'^/api/v2/purchase/deliveries(?:/|$)']},
