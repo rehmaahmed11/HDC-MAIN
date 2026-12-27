@@ -264,6 +264,40 @@ class ProjectCostsRoundtripTest(IsolatedAppTest):
                         ours[stage_id]['head_totals'][head], existing[stage_id][head],
                         places=2, msg=f'stage {stage_id} {head} disagrees')
 
+    def test_stage_filters_match_entries_and_csv_including_unassigned(self):
+        with self.app.app_context():
+            db.session.add(Expense(project_id=self.project_id, stage_id=None,
+                                   amount=321, is_void=False))
+            db.session.commit()
+            combinations = ((None, None), (None, 'material'), (None, 'expense'),
+                            (self.stage_a_id, 'material'), (self.stage_b_id, 'labour'),
+                            (999999, 'expense'))
+            for stage_id, head in combinations:
+                with self.subTest(stage=stage_id, head=head):
+                    stages = project_stages(self.project_id, stage_id=stage_id, head=head)
+                    entries = project_entries(self.project_id, stage_id=stage_id, head=head)
+                    self.assertAlmostEqual(stages['project_total'], entries['grand_total'])
+                    if stage_id is not None:
+                        self.assertEqual(stages['unassigned_count'], 0)
+                        self.assertTrue(all(s['id'] == stage_id for s in stages['stages']))
+                    query = f'view=stage&stage_id={stage_id or ""}&head={head or ""}'
+                    html = self._get(f'/hdc/projects/{self.project_id}/costs?{query}')
+                    summary = html.split('Filtered total (', 1)[1].split('</div></div>', 1)[0]
+                    self.assertIn(f"{stages['project_total']:,.0f}", summary)
+                    if stage_id == self.stage_a_id:
+                        self.assertIn('Slab', html)
+                        self.assertNotIn('id="pc-stage-%s"' % self.stage_b_id, html)
+                    response = self.client.get(f'/hdc/projects/{self.project_id}/costs.csv?{query}')
+                    csv_rows = list(csv.reader(io.StringIO(response.get_data(as_text=True))))
+                    self.assertAlmostEqual(float(csv_rows[-1][-1]), stages['project_total'])
+
+    def test_stage_date_filter_matches_entries(self):
+        with self.app.app_context():
+            start = date.today() - timedelta(days=1)
+            filtered = project_stages(self.project_id, head='material', date_from=start)
+            entries = project_entries(self.project_id, head='material', date_from=start)
+            self.assertAlmostEqual(filtered['project_total'], entries['grand_total'])
+
     def test_same_material_groups_into_one_item(self):
         with self.app.app_context():
             data = project_items(self.project_id)

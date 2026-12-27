@@ -39,26 +39,31 @@
 </div>
 {% endif %}
 
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a href="{{ url_for('hdc_material_hierarchy') }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-sitemap me-1"></i>Manage categories &amp; subcategories</a>
+    <span class="small text-muted">Classify materials for project cost reporting.</span>
+</div>
+
 <!-- Add Material -->
 <div class="card hdc-card mb-4">
     <div class="card-header hdc-card-header"><i class="fas fa-plus me-2"></i>Add New Material</div>
     <div class="card-body">
         <form method="POST" class="row g-2 align-items-end" data-hdc-dialog>
             <div class="col-md-5">
-                <label class="form-label fw-semibold">Material Name <span class="text-danger">*</span></label>
-                <input class="form-control" name="name" placeholder="e.g. Cement OPC, Steel Bar 12mm" required>
+                <label class="form-label fw-semibold" for="newMaterialName">Material Name <span class="text-danger">*</span></label>
+                <input class="form-control" id="newMaterialName" name="name" placeholder="e.g. Cement OPC, Steel Bar 12mm" required>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-semibold">Unit <span class="text-danger">*</span></label>
-                <select name="unit" class="form-select" required>
+                <label class="form-label fw-semibold" for="newMaterialUnit">Unit <span class="text-danger">*</span></label>
+                <select id="newMaterialUnit" name="unit" class="form-select" required>
                     {% for u in material_units %}
                     <option value="{{ u }}">{{ u }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label fw-semibold">Item Category</label>
-                <select name="category_id" class="form-select">
+                <label class="form-label fw-semibold" for="newMaterialCategory">Item Category</label>
+                <select id="newMaterialCategory" name="category_id" class="form-select">
                     <option value="">— Uncategorized —</option>
                     {% for c in category_options %}
                     <option value="{{ c.id }}" {% if selected_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
@@ -66,8 +71,8 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label fw-semibold">…or new one</label>
-                <input class="form-control" name="category_new" placeholder="e.g. Electric Materials">
+                <label class="form-label fw-semibold" for="newMaterialCategoryName">…or new category</label>
+                <input class="form-control" id="newMaterialCategoryName" name="category_new" placeholder="e.g. Electric Materials">
             </div>
             <div class="col-md-2 d-flex align-items-end">
                 <button class="btn btn-mint w-100" type="submit"><i class="fas fa-save me-1"></i>Add</button>
@@ -161,11 +166,11 @@
             <form method="POST" id="matEditForm" data-hdc-dialog>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Material Name</label>
+                        <label class="form-label fw-semibold" for="matEditName">Material Name</label>
                         <input type="text" name="name" id="matEditName" class="form-control" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Unit</label>
+                        <label class="form-label fw-semibold" for="matEditUnit">Unit</label>
                         <div class="form-text mb-1" id="materialUnitHelp">After transactions exist, the unit is locked to protect historical quantities. Create a separate material for a different unit.</div>
                         <select name="unit" id="matEditUnit" class="form-select" aria-describedby="materialUnitHelp">
                             {% for u in material_units %}
@@ -174,18 +179,19 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Item Category</label>
+                        <label class="form-label fw-semibold" for="matEditCategory">Item Category</label>
                         <select name="category_id" id="matEditCategory" class="form-select">
                             <option value="">— Uncategorized —</option>
                             {% for c in category_options_all %}
                             <option value="{{ c.id }}" {% if c.status != 'active' %}data-retired="1"{% endif %}>{{ c.name }}{% if c.status != 'active' %} (retired){% endif %}</option>
                             {% endfor %}
                         </select>
-                        <input type="text" name="category_new" class="form-control mt-2"
+                        <label class="form-label mt-2" for="matEditNewCategory">Or enter a new category</label>
+                        <input type="text" name="category_new" id="matEditNewCategory" class="form-control mt-2"
                                placeholder="…or type a new category name">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Status</label>
+                        <label class="form-label fw-semibold" for="matEditStatus">Status</label>
                         <select name="status" id="matEditStatus" class="form-select">
                             <option value="active">Active</option>
                             <option value="inactive">Inactive</option>

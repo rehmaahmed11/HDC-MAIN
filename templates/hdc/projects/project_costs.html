@@ -29,7 +29,7 @@
     <h1>Project Costs — {{ p.name }}</h1>
     <p>Project {{ p.project_code or p.id }} · {{ {'item': 'By item', 'entry': 'By entry', 'stage': 'By stage', 'material': 'Material hierarchy'}[flt.view] }}</p>
     {% if flt.view == 'material' %}<p>Material category: {% for c in material_category_options if flt.material_category == c.id|string %}{{ c.name }}{% else %}{{ 'Uncategorized' if flt.material_category == 'unclassified' else 'All categories' }}{% endfor %} · Subcategory: {% for sub in material_subcategory_options if flt.material_subcategory == sub.id|string %}{{ sub.name }}{% else %}{{ 'Uncategorized' if flt.material_subcategory == 'unclassified' else 'All subcategories' }}{% endfor %}</p>{% endif %}
-    <p>Period: {{ flt.date_from.isoformat() if flt.date_from else 'All dates' }} to {{ flt.date_to.isoformat() if flt.date_to else 'present' }}{% if flt.view != 'stage' %} · Category: {{ 'Material' if flt.view == 'material' else head_labels.get(flt.head, 'All categories') }} · Stage: {% for opt in stage_options if flt.stage_id == opt.id %}{{ opt.name }}{% else %}All stages{% endfor %}{% endif %}</p>
+    <p>Period: {{ flt.date_from.isoformat() if flt.date_from else 'All dates' }} to {{ flt.date_to.isoformat() if flt.date_to else 'present' }} · Category: {{ 'Material' if flt.view == 'material' else head_labels.get(flt.head, 'All categories') }} · Stage: {% for opt in stage_options if flt.stage_id == opt.id %}{{ opt.name }}{% else %}All stages{% endfor %}</p>
 </div>
 
 
@@ -55,7 +55,8 @@
     </div>
 </div>
 
-{# ---------- KPIs ---------- #}
+{# KPIs are project-wide except for dates; the detail views may have narrower filters. #}
+<div class="small text-muted mb-2"><strong>Project summary:</strong> Cost figures use the selected dates for the whole project, not the category, stage or material filters below. Contract value and estimates are project-wide. Profit compares the full contract value with cost for the selected dates.</div>
 <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3">
         <div class="card hdc-card h-100"><div class="card-body">
@@ -164,7 +165,7 @@
 {# Material hierarchy totals use the same project material entries as other cost views. #}
 {% if material_hierarchy is not none %}
 <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><h5>Material costs by hierarchy</h5><span class="text-muted small">{{ material_hierarchy.entry_count }} entries · Total PKR {{ '{:,.0f}'.format(material_hierarchy.grand_total) }}</span></div>
-<div class="alert alert-light border small">Classification uses the current material hierarchy, not a historical snapshot. Legacy materials can be classified in Purchase → Categories → Manage material hierarchy. Purchase-line category overrides are respected. Quantities are shown per item and unit, never added across different units.</div>
+<div class="alert alert-light border small">Classification uses the current material hierarchy, not a historical snapshot. Legacy materials can be classified in Purchase → Categories → Manage material hierarchy. Purchase-line category overrides are respected. Quantities are shown per item and unit, never added across different units. Expand an item to include its entries when printing.</div>
 {% for cat in material_hierarchy.groups.values() %}
 <details class="card hdc-card mb-3" open><summary class="card-header hdc-card-header fw-bold">{{ cat.name }} <span class="float-end">PKR {{ '{:,.0f}'.format(cat.amount) }}</span></summary>
 {% for sub in cat.subgroups.values() %}
@@ -437,12 +438,14 @@
             </div>
         </div>
     </div>
+{% else %}
+    <div class="card hdc-card p-3 text-muted">No stages match this filter.</div>
 {% endfor %}
 </div>
 
 {# ---------- totals ---------- #}
 <div class="card hdc-card mt-2"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <div class="fw-semibold">Project total (all stages)</div>
+    <div class="fw-semibold">{{ 'Filtered total (selected stage)' if flt.stage_id else 'Filtered total (all stages and unassigned)' }}</div>
     <div class="d-flex flex-wrap gap-4 align-items-center">
         <span class="text-muted small">{{ stages.stage_count }} stage(s)</span>
         {% if stages.unassigned_total %}
