@@ -401,7 +401,7 @@ def project_items(project_id, *, stage_id=None, head=None, date_from=None,
 # ---------------------------------------------------------------------------
 # stages
 # ---------------------------------------------------------------------------
-def project_stages(project_id, *, date_from=None, date_to=None):
+def project_stages(project_id, *, stage_id=None, head=None, date_from=None, date_to=None):
     """Per-stage cost, each stage carrying its own item breakdown.
 
     This is the "expand and view" shape: the stage row shows the head totals,
@@ -413,11 +413,14 @@ def project_stages(project_id, *, date_from=None, date_to=None):
               .order_by(Stage.name.asc(), Stage.id.asc())
               .all())
 
+    if stage_id is not None:
+        stages = [s for s in stages if int(s.id) == int(stage_id)]
+
     out = []
     for s in stages:
-        items = project_items(pid, stage_id=s.id, date_from=date_from, date_to=date_to)
+        items = project_items(pid, stage_id=s.id, head=head, date_from=date_from, date_to=date_to)
         # entries for this stage, without re-querying the whole project
-        entries = project_entries(pid, stage_id=s.id,
+        entries = project_entries(pid, stage_id=s.id, head=head,
                                   date_from=date_from, date_to=date_to)
         out.append({
             'id': int(s.id),
@@ -434,8 +437,8 @@ def project_stages(project_id, *, date_from=None, date_to=None):
         })
 
     # a stage can accrue cost with no stage link (project-level expenses)
-    unassigned = project_entries(pid, date_from=date_from, date_to=date_to)
-    un_rows = [r for r in unassigned['rows'] if not r['stage_id']]
+    unassigned = project_entries(pid, head=head, date_from=date_from, date_to=date_to)
+    un_rows = [r for r in unassigned['rows'] if not r['stage_id']] if stage_id is None else []
     unassigned_total = sum(r['impact'] for r in un_rows)
     un_totals = OrderedDict((h, 0.0) for h in COST_HEADS)
     for r in un_rows:

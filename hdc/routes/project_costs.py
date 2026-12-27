@@ -118,7 +118,8 @@ def register(app):
                 category_filter=flt['material_category'], subcategory_filter=flt['material_subcategory'])
         elif flt['view'] == 'stage':
             stages = project_stages(
-                project.id, date_from=flt['date_from'], date_to=flt['date_to'])
+                project.id, stage_id=flt['stage_id'], head=flt['head'],
+                date_from=flt['date_from'], date_to=flt['date_to'])
         elif flt['view'] == 'entry':
             entries = project_entries(
                 project.id, stage_id=flt['stage_id'], head=flt['head'],

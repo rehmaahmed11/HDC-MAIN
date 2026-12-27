@@ -97,6 +97,17 @@ class MaterialHierarchyTest(IsolatedAppTest):
             self.assertEqual(report['grand_total'], 100)
             self.assertIn(None, report['groups'][self.cat]['subgroups'])
 
+    def test_hierarchy_is_findable_and_new_controls_are_labelled(self):
+        catalogue = self.client.get('/hdc/purchase-v2/materials').get_data(as_text=True)
+        self.assertIn('Manage categories &amp; subcategories', catalogue)
+        page = self.client.get('/hdc/purchase-v2/categories/hierarchy').get_data(as_text=True)
+        self.assertIn('for="newHierarchyCategory"', page)
+        self.assertIn('id="newHierarchyCategory"', page)
+        self.assertIn('for="newHierarchySubcategory"', page)
+        self.assertIn('id="newHierarchySubcategory"', page)
+        self.assertIn('for="hierarchySearch"', page)
+        self.assertIn('Save classification for 2mm Wire', page)
+
     def test_management_validation_and_assignment(self):
         self.assertEqual(self.client.get('/hdc/purchase-v2/categories/hierarchy').status_code, 200)
         self.form('/hdc/purchase-v2/categories/hierarchy/subcategories', category_id=self.cat, name='Cable')
