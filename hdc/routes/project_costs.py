@@ -29,6 +29,7 @@ from flask import Response, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
 from hdc.models.projects import Project
+from hdc.models.materials import MaterialCategory, MaterialSubcategory
 from hdc.services.project_costs import (
     COST_HEADS,
     HEAD_LABELS,
@@ -39,7 +40,7 @@ from hdc.services.project_costs import (
     project_stages,
 )
 
-VIEWS = ('item', 'entry', 'stage')
+VIEWS = ('item', 'entry', 'stage', 'material')
 
 
 def _parse_day(raw):
@@ -77,6 +78,8 @@ def _filters():
         'date_from': date_from,
         'date_to': date_to,
         'item': (request.args.get('item') or '').strip() or None,
+        'material_category': (request.args.get('material_category') or '').strip() or None,
+        'material_subcategory': (request.args.get('material_subcategory') or '').strip() or None,
     }
 
 
@@ -104,11 +107,16 @@ def register(app):
         summary = project_cost_summary(
             project, date_from=flt['date_from'], date_to=flt['date_to'])
 
-        items = entries = stages = None
+        items = entries = stages = material_hierarchy = None
         focused_item = None
         item_rows = []
 
-        if flt['view'] == 'stage':
+        if flt['view'] == 'material':
+            from hdc.services.material_hierarchy import project_material_hierarchy
+            material_hierarchy = project_material_hierarchy(
+                project.id, stage_id=flt['stage_id'], date_from=flt['date_from'], date_to=flt['date_to'],
+                category_filter=flt['material_category'], subcategory_filter=flt['material_subcategory'])
+        elif flt['view'] == 'stage':
             stages = project_stages(
                 project.id, date_from=flt['date_from'], date_to=flt['date_to'])
         elif flt['view'] == 'entry':
@@ -176,6 +184,9 @@ def register(app):
             item_view=items,
             entries=entries,
             stages=stages,
+            material_hierarchy=material_hierarchy,
+            material_category_options=MaterialCategory.query.order_by(MaterialCategory.name).all() if material_hierarchy is not None else [],
+            material_subcategory_options=MaterialSubcategory.query.order_by(MaterialSubcategory.name).all() if material_hierarchy is not None else [],
             focused_item=focused_item,
             item_rows=item_rows,
             head_labels=HEAD_LABELS,
@@ -192,28 +203,47 @@ def register(app):
         flt = _filters()
 
         data = project_entries(
-            project.id, stage_id=flt['stage_id'], head=flt['head'],
+            project.id, stage_id=flt['stage_id'], head=('material' if flt['view'] == 'material' else flt['head']),
             date_from=flt['date_from'], date_to=flt['date_to'])
 
         buffer = io.StringIO()
         writer = csv.writer(buffer)
-        writer.writerow(['Date', 'Head', 'Stage', 'Item / Source', 'Details',
-                         'Qty', 'Unit', 'Rate', 'Amount'])
-        for row in data['rows']:
-            writer.writerow([
+        hierarchy_rows = None
+        if flt['view'] == 'material':
+            from hdc.services.material_hierarchy import project_material_hierarchy
+            hierarchy = project_material_hierarchy(project.id, stage_id=flt['stage_id'],
+                       date_from=flt['date_from'], date_to=flt['date_to'],
+                       category_filter=flt['material_category'], subcategory_filter=flt['material_subcategory'])
+            hierarchy_rows = [(cat['name'], sub['name'], row)
+                              for cat in hierarchy['groups'].values()
+                              for sub in cat['subgroups'].values()
+                              for item in sub['items'].values() for row in item['rows']]
+            writer.writerow(['Category', 'Subcategory', 'Date', 'Head', 'Stage', 'Item / Source',
+                             'Details', 'Qty', 'Unit', 'Rate', 'Amount'])
+        else:
+            writer.writerow(['Date', 'Head', 'Stage', 'Item / Source', 'Details',
+                             'Qty', 'Unit', 'Rate', 'Amount'])
+        rows = hierarchy_rows if hierarchy_rows is not None else [(None, None, row) for row in data['rows']]
+        def csv_text(value):
+            text = str(value or '')
+            return "'" + text if text.lstrip().startswith(('=', '+', '-', '@')) or text.startswith(('\t', '\r')) else text
+
+        for category_name, subcategory_name, row in rows:
+            prefix = [csv_text(category_name), csv_text(subcategory_name)] if hierarchy_rows is not None else []
+            writer.writerow(prefix + [
                 row['dt'].strftime('%Y-%m-%d') if row['dt'] else '',
                 row['head_label'],
-                row['stage_name'],
-                row['source'],
-                row['details'],
-                f"{row['qty']:.4g}" if row['qty'] is not None else '',
-                row['unit'],
-                f"{row['rate']:.4g}" if row['rate'] is not None else '',
+                csv_text(row['stage_name']),
+                csv_text(row['source']),
+                csv_text(row['details']),
+                (str(row['qty']) if hierarchy_rows is not None else f"{row['qty']:.4g}") if row['qty'] is not None else '',
+                csv_text(row['unit']),
+                (str(row['rate']) if hierarchy_rows is not None else f"{row['rate']:.4g}") if row['rate'] is not None else '',
                 f"{row['amount']:.2f}",
             ])
         writer.writerow([])
-        writer.writerow(['', '', '', '', '', '', '', 'Total',
-                         f"{data['grand_total']:.2f}"])
+        writer.writerow((['', ''] if hierarchy_rows is not None else []) +
+                        ['', '', '', '', '', '', '', 'Total', f"{(hierarchy['grand_total'] if hierarchy_rows is not None else data['grand_total']):.2f}"])
 
         filename = f"{project.project_code or 'project'}-costs.csv"
         return Response(

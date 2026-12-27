@@ -77,6 +77,7 @@ WRITE_ENDPOINTS = {
     'hdc_expense_edit', 'hdc_expenses', 'hdc_formulas',
     'hdc_loan_close', 'hdc_loan_movement', 'hdc_loan_new',
     'hdc_loan_reopen', 'hdc_loan_write_off', 'hdc_material_usage',
+    'hdc_material_subcategory_create', 'hdc_material_subcategory_rename', 'hdc_material_subcategory_delete', 'hdc_material_hierarchy_assign',
     'hdc_materials', 'hdc_money_center', 'hdc_money_center_api_quick_post',
     'hdc_new_transaction', 'hdc_new_transaction_account', 'hdc_new_transaction_party',
     'hdc_new_transaction_project', 'hdc_office_expense_delete', 'hdc_office_expense_edit',

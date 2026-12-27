@@ -11,7 +11,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import func, or_
 
 from hdc.extensions import _money_write_required, db
-from hdc.models.materials import Delivery, MaterialCategory, MaterialV2, PurchaseV2, Supplier, SupplierCategory, SupplierLedger, SupplierSite, UsageLogV2
+from hdc.models.materials import Delivery, Material, MaterialCategory, MaterialSubcategory, MaterialClassification, MaterialV2, PurchaseV2, Supplier, SupplierCategory, SupplierLedger, SupplierSite, UsageLogV2
 from hdc.models.projects import Project, Stage
 from hdc.services.accounts import _accounts_post_supplier_credit_row, _accounts_set_void_by_source, _accounts_upsert_purchase_paid_txn
 from hdc.services.audit import log_action
@@ -1737,6 +1737,104 @@ def register(app):
             **_category_filter_context(None)
         )
 
+
+    @app.route('/hdc/purchase-v2/categories/hierarchy', methods=['GET'])
+    @login_required
+    def hdc_material_hierarchy():
+        categories = _material_category_options(include_inactive=True)
+        subcategories = MaterialSubcategory.query.order_by(MaterialSubcategory.name).all()
+        classifications = {(c.material_kind, c.material_id): c for c in MaterialClassification.query.all()}
+        legacy = Material.query.order_by(Material.name).all()
+        materials = MaterialV2.query.filter(MaterialV2.is_void == False).order_by(MaterialV2.name).all()
+        return render_template('purchase/material_hierarchy.html', categories=categories,
+                               subcategories=subcategories, classifications=classifications,
+                               legacy=legacy, materials=materials)
+
+    @app.route('/hdc/purchase-v2/categories/hierarchy/subcategories', methods=['POST'])
+    @login_required
+    @_money_write_required()
+    def hdc_material_subcategory_create():
+        category = _material_category_by_id(request.form.get('category_id'), active_only=True)
+        name = _normalize_name_ci(request.form.get('name'))
+        if not category or not name or len(name) > 120:
+            flash('Choose an active category and enter a subcategory name (up to 120 characters).', 'danger')
+        elif integrity_query(db.session.query(MaterialSubcategory.id).filter(MaterialSubcategory.category_id == category.id,
+                     func.lower(func.trim(MaterialSubcategory.name)) == name.lower())).first():
+            flash('That subcategory already exists in this category.', 'warning')
+        else:
+            sub = MaterialSubcategory(category_id=category.id, name=name)
+            db.session.add(sub)
+            db.session.flush()
+            log_action(current_user, 'create', f'Added material subcategory {category.name} / {name}',
+                       'material_subcategory', sub.id)
+            db.session.commit()
+            flash('Subcategory added.', 'success')
+        return redirect(url_for('hdc_material_hierarchy'))
+
+    @app.route('/hdc/purchase-v2/categories/hierarchy/subcategories/<int:subcategory_id>/rename', methods=['POST'])
+    @login_required
+    @_money_write_required()
+    def hdc_material_subcategory_rename(subcategory_id):
+        sub = MaterialSubcategory.query.get_or_404(subcategory_id)
+        name = _normalize_name_ci(request.form.get('name'))
+        duplicate = integrity_query(db.session.query(MaterialSubcategory.id).filter(MaterialSubcategory.category_id == sub.category_id,
+            MaterialSubcategory.id != sub.id, func.lower(func.trim(MaterialSubcategory.name)) == name.lower())).first() if name else None
+        if not name or len(name) > 120 or duplicate:
+            flash('Enter a unique subcategory name (up to 120 characters).', 'danger')
+        else:
+            sub.name = name
+            log_action(current_user, 'update', f'Renamed material subcategory #{sub.id} to {name}', 'material_subcategory', sub.id)
+            db.session.commit()
+            flash('Subcategory renamed.', 'success')
+        return redirect(url_for('hdc_material_hierarchy'))
+
+    @app.route('/hdc/purchase-v2/categories/hierarchy/subcategories/<int:subcategory_id>/delete', methods=['POST'])
+    @login_required
+    @_money_write_required()
+    def hdc_material_subcategory_delete(subcategory_id):
+        sub = MaterialSubcategory.query.get_or_404(subcategory_id)
+        # Never delete a classification silently; operators must unassign it first.
+        if integrity_query(db.session.query(MaterialClassification.id).filter_by(subcategory_id=sub.id)).first():
+            flash('This subcategory is assigned to materials. Unassign them first.', 'warning')
+        else:
+            log_action(current_user, 'delete', f'Deleted material subcategory #{sub.id}: {sub.name}', 'material_subcategory', sub.id)
+            db.session.delete(sub)
+            db.session.commit()
+            flash('Subcategory deleted.', 'success')
+        return redirect(url_for('hdc_material_hierarchy'))
+
+    @app.route('/hdc/purchase-v2/categories/hierarchy/assign/<kind>/<int:material_id>', methods=['POST'])
+    @login_required
+    @_money_write_required()
+    def hdc_material_hierarchy_assign(kind, material_id):
+        if kind not in ('legacy', 'v2'):
+            return '', 404
+        material = (Material if kind == 'legacy' else MaterialV2).query.get_or_404(material_id)
+        raw_category = (request.form.get('category_id') or '').strip()
+        raw_sub = (request.form.get('subcategory_id') or '').strip()
+        row = MaterialClassification.query.filter_by(material_kind=kind, material_id=material.id).first()
+        current_category_id = (material.category_id if kind == 'v2' else (row.category_id if row else None))
+        category = _material_category_for_write(raw_category,
+                       current_category_id=current_category_id) if raw_category.isascii() and raw_category.isdigit() and len(raw_category) <= 18 else None
+        sub = MaterialSubcategory.query.get(int(raw_sub)) if raw_sub.isascii() and raw_sub.isdigit() and len(raw_sub) <= 18 else None
+        if (raw_category and not category) or (raw_sub and (not sub or not category or sub.category_id != category.id)):
+            flash('Select a valid category and a subcategory belonging to it.', 'danger')
+            return redirect(url_for('hdc_material_hierarchy'))
+        if row is None and integrity_query(db.session.query(MaterialClassification.id).filter_by(material_kind=kind, material_id=material.id)).first():
+            flash('Cannot update this material classification with your current access.', 'warning')
+            return redirect(url_for('hdc_material_hierarchy'))
+        if row is None:
+            row = MaterialClassification(material_kind=kind, material_id=material.id)
+            db.session.add(row)
+        row.category_id = category.id if category else None
+        row.subcategory_id = sub.id if sub else None
+        if kind == 'v2':
+            material.category_id = category.id if category else None
+            material.updated_at = _pkt_now_naive()
+        log_action(current_user, 'update', f'Classified {kind} material #{material.id}', 'material_classification', material.id)
+        db.session.commit()
+        flash('Material classification saved.', 'success')
+        return redirect(url_for('hdc_material_hierarchy'))
 
     @app.route('/hdc/purchase-v2/categories/<int:category_id>/edit', methods=['POST'])
     @login_required

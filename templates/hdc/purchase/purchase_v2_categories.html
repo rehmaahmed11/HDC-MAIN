@@ -12,6 +12,7 @@
     <a href="{{ url_for('hdc_purchase_v2_page') }}" class="btn btn-sm btn-outline-secondary">
         <i class="fas fa-arrow-left me-1"></i>Back
     </a>
+    <a href="{{ url_for('hdc_material_hierarchy') }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-sitemap me-1"></i>Manage material hierarchy</a>
     <span class="badge bg-secondary">{{ totals.categories }} categories</span>
     <span class="badge bg-info text-dark">{{ totals.materials }} materials</span>
     <span class="badge bg-warning text-dark">Rs {{ "{:,.0f}".format(totals.purchased_value or 0) }} purchased</span>

@@ -2,7 +2,7 @@
 
 from hdc.models.accounts import Account, AccountIntentRule, AccountTransaction, Alert, Expense, ExpenseCategory, OwnerPayment, PersonalExpense, PersonalExpenseCategory
 from hdc.models.auth import ActivityLog, HDCUser, UserActivity
-from hdc.models.materials import (Delivery, Material, MaterialCategory, MaterialUsage, MaterialV2, Purchase,
+from hdc.models.materials import (Delivery, Material, MaterialCategory, MaterialSubcategory, MaterialClassification, MaterialUsage, MaterialV2, Purchase,
                           PurchaseV2, Supplier, SupplierCategory, SupplierLedger, SupplierSite, UsageLogV2)
 from hdc.models.office import AllowanceCategory, OfficeExpense, OfficeExpenseCategory, OfficeStaff, OfficeStaffAttendance, OfficeStaffLedger, StaffAllowance
 from hdc.models.projects import CustomFormula, Estimation, EstimationStage, Project, Stage, StageDefinition, StageDrawing, StageRateHistory
